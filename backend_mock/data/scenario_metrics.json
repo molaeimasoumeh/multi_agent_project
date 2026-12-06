@@ -1,0 +1,69 @@
+
+[
+  {
+    "scenario_id": 101,
+    "investment_cost": 3000,
+    "operational_cost": 600,
+    "projected_revenue": 8500,
+    "projected_savings": 500,
+    "affected_subscribers": 450000,
+    "roi": 180,
+    "payback_period_months": 5,
+    "projection_period_months": 12
+  },
+  {
+    "scenario_id": 102,
+    "investment_cost": 500,
+    "operational_cost": 150,
+    "projected_revenue": 1200,
+    "projected_savings": 900,
+    "affected_subscribers": 120000,
+    "roi": 290,
+    "payback_period_months": 4,
+    "projection_period_months": 12
+  },
+  {
+    "scenario_id": 103,
+    "investment_cost": 1800,
+    "operational_cost": 400,
+    "projected_revenue": 6200,
+    "projected_savings": 300,
+    "affected_subscribers": 600000,
+    "roi": 150,
+    "payback_period_months": 6,
+    "projection_period_months": 12
+  },
+  {
+    "scenario_id": 104,
+    "investment_cost": 2500,
+    "operational_cost": 500,
+    "projected_revenue": 9500,
+    "projected_savings": 200,
+    "affected_subscribers": 800000,
+    "roi": 260,
+    "payback_period_months": 4,
+    "projection_period_months": 12
+  },
+  {
+    "scenario_id": 105,
+    "investment_cost": 1600,
+    "operational_cost": 350,
+    "projected_revenue": 4000,
+    "projected_savings": 700,
+    "affected_subscribers": 300000,
+    "roi": 170,
+    "payback_period_months": 7,
+    "projection_period_months": 12
+  },
+  {
+    "scenario_id": 106,
+    "investment_cost": 2000,
+    "operational_cost": 450,
+    "projected_revenue": 7200,
+    "projected_savings": 400,
+    "affected_subscribers": 700000,
+    "roi": 240,
+    "payback_period_months": 5,
+    "projection_period_months": 12
+  }
+]

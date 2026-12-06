@@ -1,0 +1,153 @@
+
+[
+  {
+    "scenario_id": 101,
+    "assumptions": [
+      {
+        "parameter": "5G_coverage_increase",
+        "value": 20,
+        "unit": "percent",
+        "description": "Increase 5G population coverage by 20 percentage points."
+      },
+      {
+        "parameter": "new_5G_subscribers",
+        "value": 450000,
+        "unit": "subscribers",
+        "description": "Expected number of subscribers adopting 5G services."
+      }
+    ],
+    "risks": [
+      "Delays in infrastructure deployment",
+      "Lower-than-expected 5G adoption"
+    ],
+    "dependencies": [
+      "5G infrastructure availability",
+      "Regulatory approval"
+    ]
+  },
+  {
+    "scenario_id": 102,
+    "assumptions": [
+      {
+        "parameter": "energy_cost_reduction",
+        "value": 15,
+        "unit": "percent",
+        "description": "Expected reduction in network energy costs."
+      },
+      {
+        "parameter": "optimization_coverage",
+        "value": 80,
+        "unit": "percent",
+        "description": "Share of network sites covered by optimization."
+      }
+    ],
+    "risks": [
+      "Hardware compatibility issues",
+      "Lower-than-expected energy savings"
+    ],
+    "dependencies": [
+      "Smart energy management systems",
+      "Network equipment compatibility"
+    ]
+  },
+  {
+    "scenario_id": 103,
+    "assumptions": [
+      {
+        "parameter": "churn_reduction",
+        "value": 8,
+        "unit": "percent",
+        "description": "Expected reduction in subscriber churn rate."
+      },
+      {
+        "parameter": "campaign_reach",
+        "value": 600000,
+        "unit": "subscribers",
+        "description": "Number of subscribers targeted by loyalty campaigns."
+      }
+    ],
+    "risks": [
+      "Low campaign engagement",
+      "Competitor promotional activities"
+    ],
+    "dependencies": [
+      "Customer segmentation data",
+      "Marketing campaign platform"
+    ]
+  },
+  {
+    "scenario_id": 104,
+    "assumptions": [
+      {
+        "parameter": "data_package_adoption",
+        "value": 12,
+        "unit": "percent",
+        "description": "Expected increase in adoption of targeted internet packages."
+      },
+      {
+        "parameter": "average_revenue_per_user_increase",
+        "value": 5,
+        "unit": "percent",
+        "description": "Expected increase in average revenue per user."
+      }
+    ],
+    "risks": [
+      "Low package adoption",
+      "Price sensitivity among subscribers"
+    ],
+    "dependencies": [
+      "Customer usage analytics",
+      "Billing system support"
+    ]
+  },
+  {
+    "scenario_id": 105,
+    "assumptions": [
+      {
+        "parameter": "capacity_utilization_improvement",
+        "value": 10,
+        "unit": "percent",
+        "description": "Expected improvement in network capacity utilization."
+      },
+      {
+        "parameter": "optimized_network_sites",
+        "value": 300,
+        "unit": "sites",
+        "description": "Number of network sites included in optimization."
+      }
+    ],
+    "risks": [
+      "Unexpected traffic growth",
+      "Insufficient network capacity"
+    ],
+    "dependencies": [
+      "Network traffic forecasting",
+      "Infrastructure monitoring systems"
+    ]
+  },
+  {
+    "scenario_id": 106,
+    "assumptions": [
+      {
+        "parameter": "churn_rate_reduction",
+        "value": 10,
+        "unit": "percent",
+        "description": "Expected reduction in subscriber churn rate."
+      },
+      {
+        "parameter": "targeted_subscribers",
+        "value": 700000,
+        "unit": "subscribers",
+        "description": "Number of subscribers targeted by retention strategies."
+      }
+    ],
+    "risks": [
+      "Inaccurate churn prediction",
+      "Low response to retention offers"
+    ],
+    "dependencies": [
+      "Churn prediction models",
+      "Customer behavior data"
+    ]
+  }
+]

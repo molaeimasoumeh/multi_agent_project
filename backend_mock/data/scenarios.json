@@ -1,0 +1,57 @@
+
+[
+  {
+    "scenario_id": 101,
+    "name": "5G Coverage Expansion",
+    "description": "Expand 5G network coverage in high-demand urban areas.",
+    "category": "Network Optimization",
+    "status": "approved",
+    "created_at": "2026-10-15",
+    "created_by": "network_planning_team"
+  },
+  {
+    "scenario_id": 102,
+    "name": "Energy Consumption Optimization",
+    "description": "Reduce network energy consumption through intelligent resource management.",
+    "category": "Cost Reduction",
+    "status": "approved",
+    "created_at": "2026-10-18",
+    "created_by": "network_operations_team"
+  },
+  {
+    "scenario_id": 103,
+    "name": "Customer Loyalty Improvement",
+    "description": "Improve customer retention through targeted loyalty programs.",
+    "category": "Customer Retention",
+    "status": "under_review",
+    "created_at": "2026-10-20",
+    "created_by": "marketing_team"
+  },
+  {
+    "scenario_id": 104,
+    "name": "Targeted Internet Packages",
+    "description": "Introduce personalized internet packages to increase data revenue.",
+    "category": "Revenue Growth",
+    "status": "approved",
+    "created_at": "2026-10-22",
+    "created_by": "product_team"
+  },
+  {
+    "scenario_id": 105,
+    "name": "Network Capacity Optimization",
+    "description": "Optimize network capacity allocation to improve resource utilization.",
+    "category": "Network Optimization",
+    "status": "draft",
+    "created_at": "2026-10-25",
+    "created_by": "network_planning_team"
+  },
+  {
+    "scenario_id": 106,
+    "name": "Subscriber Churn Reduction",
+    "description": "Reduce subscriber churn through predictive retention strategies.",
+    "category": "Customer Retention",
+    "status": "approved",
+    "created_at": "2026-10-28",
+    "created_by": "customer_analytics_team"
+  }
+]

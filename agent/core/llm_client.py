@@ -6,7 +6,7 @@ class OllamaClient:
 
     def __init__(
         self,
-        model: str = "qwen3.5:4b",
+        model: str,
         base_url: str = "http://localhost:11434"
     ):
         self.model = model

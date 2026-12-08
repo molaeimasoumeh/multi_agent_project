@@ -10,7 +10,7 @@ from agent.orchestration.runner import AgentRunner
 async def main():
 
     # Initialize the Ollama client
-    llm_client = OllamaClient(model="qwen3:4b")
+    llm_client = OllamaClient(model="qwen3.5:4b")
 
     # Check Ollama connection and model availability
     if not llm_client.check_connection():

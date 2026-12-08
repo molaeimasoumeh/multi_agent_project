@@ -1,5 +1,6 @@
 from agent.agents.network_agent import NetworkAgent
 from mcp_client.client import MCPClient
+import time
 
 
 class AgentRunner:
@@ -42,17 +43,24 @@ class AgentRunner:
                 "AgentRunner is not initialized. Call initialize() first."
             )
 
+        total_start = time.perf_counter()
+
         # Build the conversation messages
         messages = self.agent.build_messages(user_message)
 
         # Start the agent execution loop
         for _ in range(self.max_iterations):
 
+            llm_start = time.perf_counter()
+
             # Send the request to the LLM
             response = self.agent.llm_client.process_request(
                 messages=messages,
                 tools=self.tools
             )
+
+            llm_time = time.perf_counter() - llm_start
+            print(f"LLM processing time: {llm_time:.2f} seconds")
 
             # Format and interpret the model response
             formatted_response = (
@@ -65,12 +73,24 @@ class AgentRunner:
 
             # Return the final answer if no tool call is requested
             if interpreted_response["type"] == "final_answer":
+                print(f"Final answer generation time: {llm_time:.2f} seconds")
+
+                total_time = time.perf_counter() - total_start
+                print(f"Total agent execution time: {total_time:.2f} seconds")
                 return interpreted_response["content"]
+
+            # Measure MCP tool execution time
+            tool_start = time.perf_counter()
 
             # Execute the requested tool
             tool_result = await self.execute_tool(
                 interpreted_response["tool_name"],
                 interpreted_response["arguments"]
+            )
+
+            tool_time = time.perf_counter() - tool_start
+            print(
+                f"MCP tool execution time: {tool_time:.2f} seconds"
             )
 
             # Check whether tool execution failed

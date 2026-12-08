@@ -1,17 +1,18 @@
 import httpx
+import time
 
 
 class OllamaClient:
 
     def __init__(
         self,
-        model: str = "qwen3:4b",
+        model: str = "qwen3.5:4b",
         base_url: str = "http://localhost:11434"
     ):
         self.model = model
         self.base_url = base_url.rstrip("/")
 
-        self.timeout = 120.0
+        self.timeout = 300.0
 
     # 1. Check Ollama connection and model availability
     def check_connection(self) -> bool:
@@ -28,6 +29,9 @@ class OllamaClient:
             # Extract the list of installed models
             models = response.json().get("models", [])
 
+            print("Requested model:", self.model)
+            print("Available models:", [model.get("name") for model in models])
+
             # Check whether the requested model is installed
             model_exists = any(
                 model.get("name") == self.model
@@ -42,14 +46,24 @@ class OllamaClient:
         except httpx.HTTPStatusError:
             return False
 
+    
     # 2. Send messages to Ollama and receive the model response
-    def process_request(self, messages: list[dict], tools: list[dict] | None = None) -> dict:
+    def process_request(
+        self,
+        messages: list[dict],
+        tools: list[dict] | None = None
+    ) -> dict:
+
         url = f"{self.base_url}/api/chat"
 
         payload = {
             "model": self.model,
             "messages": messages,
-            "stream": False
+            "stream": False,
+            "think": False,
+            "options": {
+                "num_predict": 512
+            }
         }
 
         # Add tools only when they are provided
@@ -65,7 +79,24 @@ class OllamaClient:
 
             response.raise_for_status()
 
-            return response.json()
+            result = response.json()
+
+            # Extract performance metrics from Ollama response
+            print("\n--- Ollama Performance Metrics ---")
+            print(f"Prompt tokens: {result.get('prompt_eval_count', 0)}")
+            print(f"Generated tokens: {result.get('eval_count', 0)}")
+
+            # Convert durations from nanoseconds to seconds
+            prompt_duration = result.get("prompt_eval_duration", 0) / 1e9
+            generation_duration = result.get("eval_duration", 0) / 1e9
+            total_duration = result.get("total_duration", 0) / 1e9
+
+            print(f"Prompt evaluation time: {prompt_duration:.2f} seconds")
+            print(f"Generation time: {generation_duration:.2f} seconds")
+            print(f"Total Ollama time: {total_duration:.2f} seconds")
+            print("---------------------------------\n")
+
+            return result
 
         except httpx.RequestError as error:
             raise ConnectionError(
@@ -76,12 +107,16 @@ class OllamaClient:
             raise RuntimeError(
                 f"Ollama API returned an error: {error}"
             ) from error
+            
 
     # 3. Extract useful information from the model response
     def format_response(self, response: dict) -> dict:
 
         # Extract the message object from the response
         message = response.get("message", {})
+
+        print("Message keys:", list(message.keys()))
+        print("Thinking field exists:", bool(message.get("thinking")))
 
         content = message.get("content", "")
         tool_calls = message.get("tool_calls", [])

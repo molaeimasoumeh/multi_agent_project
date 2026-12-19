@@ -72,20 +72,30 @@ class AgentRunner:
         # Start the agent execution loop
         for _ in range(self.max_iterations):
 
-            # Display the size of each conversation message
-            print("\n--- Message Size ---")
+            # Display conversation context information
+            print("\n--- Context Debug ---")
+
+            print("Total messages:", len(self.messages))
+
+            total_characters = sum(
+                len(str(message.get("content", "")))
+                for message in self.messages
+            )
+
+            print("Total message characters:", total_characters)
 
             for index, message in enumerate(self.messages):
                 content = message.get("content", "")
 
-                if isinstance(content, str):
-                    print(
-                        f"Message {index} | "
-                        f"Role: {message.get('role')} | "
-                        f"Characters: {len(content)}"
-                    )
+                print(
+                    f"Message {index} | "
+                    f"Role: {message.get('role')} | "
+                    f"Characters: {len(str(content))}"
+                )
 
-            print("--------------------\n")
+            print("Tools characters:", len(str(self.tools)))
+
+            print("---------------------\n")
 
             llm_start = time.perf_counter()
 

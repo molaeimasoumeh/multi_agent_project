@@ -16,6 +16,8 @@ ALLOWED_TABLES = {
     # "vw_RevCapexCompare"
 }
 
+MAX_QUERY_ROWS = 100
+
 
 def get_database_schema():
     connection = get_connection()
@@ -207,11 +209,50 @@ def execute_readonly_query(query: str):
     connection = get_connection()
 
     try:
-        # Execute the validated query
-        result = connection.execute(safe_query).fetchall()
+        # Execute the query
+        cursor = connection.execute(safe_query)
 
-        # Convert rows to dictionaries
-        return [dict(row) for row in result]
+        # Fetch one extra row to detect whether results were truncated
+        rows = cursor.fetchmany(MAX_QUERY_ROWS + 1)
+
+        # Check whether the result exceeds the maximum row limit
+        is_truncated = len(rows) > MAX_QUERY_ROWS
+
+        # Keep only the allowed number of rows
+        rows = rows[:MAX_QUERY_ROWS]
+
+        return {
+            "rows": [dict(row) for row in rows],
+            "row_count": len(rows),
+            "truncated": is_truncated,
+            "message": (
+                f"Only the first {MAX_QUERY_ROWS} rows are returned. "
+                "The result contains more rows."
+                if is_truncated
+                else "All matching rows are returned."
+            )
+        }
 
     finally:
         connection.close()
+
+
+# def execute_readonly_query(query: str):
+
+#     # Validate the SQL query
+#     statement = validate_sql(query)
+
+#     # Convert the parsed statement back to SQL
+#     safe_query = statement.sql(dialect="sqlite")
+
+#     connection = get_connection()
+
+#     try:
+#         # Execute the validated query
+#         result = connection.execute(safe_query).fetchall()
+
+#         # Convert rows to dictionaries
+#         return [dict(row) for row in result]
+
+#     finally:
+#         connection.close()

@@ -1,6 +1,9 @@
 from mcp_server.db_connection import get_connection
 import sqlglot
 from sqlglot import exp
+from mcp_server.table_descriptions import (
+    SCENARIOS_TABLE_DESCRIPTION, RESULTS_TABLE_DESCRIPTION
+)
 
 
 ALLOWED_TABLES = {
@@ -64,36 +67,79 @@ def get_table_columns(table_name: str):
         connection.close()
 
 
-def get_full_database_schema():
 
-    # Get all tables and views
-    database_objects = get_database_schema()
+def get_table_schema(table_name: str):
+    # Check whether the table is allowed
+    if table_name not in ALLOWED_TABLES:
+        raise ValueError(f"Access to this table is not allowed: {table_name}")
 
-    full_schema = {}
+    columns = get_table_columns(table_name)
 
-    for obj in database_objects:
+    return {
+        "table": table_name,
+        "columns": [
+            {
+                "name": column["name"],
+                "type": column["type"],
+                "primary_key": bool(column["pk"])
+            }
+            for column in columns
+        ]
+    }
 
-        # Get the object name and type
-        object_name = obj["name"]
-        object_type = obj["type"]
 
-        # Get columns of the current object
-        columns = get_table_columns(object_name)
+# def get_full_database_schema():
 
-        # Store object information
-        full_schema[object_name] = {
-            "type": object_type,
-            "columns": [
-                {
-                    "name": column["name"],
-                    "type": column["type"],
-                    "primary_key": bool(column["pk"])
-                }
-                for column in columns
-            ]
+#     # Get all tables and views
+#     database_objects = get_database_schema()
+
+#     full_schema = {}
+
+#     for obj in database_objects:
+
+#         # Get the object name and type
+#         object_name = obj["name"]
+#         object_type = obj["type"]
+
+#         # Get columns of the current object
+#         columns = get_table_columns(object_name)
+
+#         # Store object information
+#         full_schema[object_name] = {
+#             "type": object_type,
+#             "columns": [
+#                 {
+#                     "name": column["name"],
+#                     "type": column["type"],
+#                     "primary_key": bool(column["pk"])
+#                 }
+#                 for column in columns
+#             ]
+#         }
+
+#     return full_schema
+
+
+
+def get_allowed_database_schema():
+
+    table_descriptions = {
+        "Scenarios": SCENARIOS_TABLE_DESCRIPTION,
+        "Results": RESULTS_TABLE_DESCRIPTION
+    }
+
+    schema = {}
+
+    for table_name in ALLOWED_TABLES:
+
+        table_info = get_table_schema(table_name)
+
+        schema[table_name] = {
+            "description": table_descriptions[table_name],
+            "columns": table_info["columns"]
         }
 
-    return full_schema
+    return schema
 
 
 def validate_sql(query: str):

@@ -1,7 +1,11 @@
+import json
+
 from mcp.server.fastmcp import FastMCP
 from mcp_server.api_client import ScenarioAPIClient
-from mcp_server.database_tools import get_full_database_schema
-from mcp_server.database_tools import execute_readonly_query
+from mcp_server.database_tools import (
+    get_allowed_database_schema, 
+    execute_readonly_query
+)
 
 
 mcp = FastMCP("Network Server")
@@ -37,10 +41,25 @@ api = ScenarioAPIClient("http://127.0.0.1:8000")
 #     """Get financial analysis of a specific scenario."""
 #     return api.get_scenario_analysis(scenario_id)
 
-@mcp.tool()
-def get_database_schema():
-    """Get the schema of the database, including tables, views, and columns."""
-    return get_full_database_schema()
+
+# @mcp.tool()
+# def get_table_schema_tool(table_name: str):
+#     """Get the schema of a specific database table."""
+#     return get_table_schema(table_name)
+
+# @mcp.tool()
+# def get_database_schema():
+#     """Get the schema of the database, including tables, views, and columns."""
+#     return get_full_database_schema()
+
+
+@mcp.resource("network://database/schema")
+def database_schema_resource() -> str:
+    """Provides database schema and data dictionary for internal agent context."""
+
+    schema = get_allowed_database_schema()
+
+    return json.dumps(schema, ensure_ascii=False, indent=2)
 
 
 @mcp.tool()

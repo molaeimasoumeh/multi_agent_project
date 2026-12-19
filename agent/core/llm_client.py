@@ -16,35 +16,68 @@ class OllamaClient:
 
     # 1. Check Ollama connection and model availability
     def check_connection(self) -> bool:
-
         try:
-            # Send a GET request to the Ollama tags endpoint
             response = httpx.get(
                 f"{self.base_url}/api/tags",
                 timeout=10.0
-            )
-
+                )
+            
             response.raise_for_status()
 
-            # Extract the list of installed models
             models = response.json().get("models", [])
 
-            print("Requested model:", self.model)
-            print("Available models:", [model.get("name") for model in models])
-
-            # Check whether the requested model is installed
-            model_exists = any(
-                model.get("name") == self.model
+            available_models = [
+                model.get("name", "")
                 for model in models
+            ]
+
+            print("Requested model:", repr(self.model))
+            print("Available models:", available_models)
+
+            model_exists = any(
+                name.strip() == self.model.strip()
+                for name in available_models
             )
+
+            print("Model available:", model_exists)
 
             return model_exists
 
-        except httpx.RequestError:
+        except Exception as error:
+            print("Ollama connection check failed:", repr(error))
             return False
 
-        except httpx.HTTPStatusError:
-            return False
+    
+    # def check_connection(self) -> bool:
+
+    #     try:
+    #         # Send a GET request to the Ollama tags endpoint
+    #         response = httpx.get(
+    #             f"{self.base_url}/api/tags",
+    #             timeout=10.0
+    #         )
+
+    #         response.raise_for_status()
+
+    #         # Extract the list of installed models
+    #         models = response.json().get("models", [])
+
+    #         print("Requested model:", self.model)
+    #         print("Available models:", [model.get("name") for model in models])
+
+    #         # Check whether the requested model is installed
+    #         model_exists = any(
+    #             model.get("name") == self.model
+    #             for model in models
+    #         )
+
+    #         return model_exists
+
+    #     except httpx.RequestError:
+    #         return False
+
+    #     except httpx.HTTPStatusError:
+    #         return False
 
     
     # 2. Send messages to Ollama and receive the model response
@@ -103,9 +136,15 @@ class OllamaClient:
                 f"Could not connect to Ollama: {error}"
             ) from error
 
+        # except httpx.HTTPStatusError as error:
+        #     raise RuntimeError(
+        #         f"Ollama API returned an error: {error}"
+        #     ) from error
+
         except httpx.HTTPStatusError as error:
             raise RuntimeError(
-                f"Ollama API returned an error: {error}"
+                f"Ollama API returned an error: {error}\n"
+                f"Response details: {error.response.text}"
             ) from error
             
 

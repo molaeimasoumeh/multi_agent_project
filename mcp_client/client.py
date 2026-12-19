@@ -46,6 +46,13 @@ class MCPClient:
             tool_name,
             arguments = arguments
         )
+
+
+    async def read_resource(self, url: str):
+        if self.session is None:
+            raise RuntimeError("MCP client is not connected.")
+        
+        return await self.session.read_resource(url)
                     
     async def disconnect(self):
         await self.exit_stack.aclose()

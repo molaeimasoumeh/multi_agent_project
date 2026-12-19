@@ -1,3 +1,4 @@
+
 from agent.agents.network_agent import NetworkAgent
 from mcp_client.client import MCPClient
 import time
@@ -15,12 +16,29 @@ class AgentRunner:
         self.mcp_client = mcp_client
         self.tools = []
         self.max_iterations = max_iterations
+        self.database_schema: str = ""
+        self.messages = []
 
     async def initialize(self):
         # Connect to the MCP Server
         await self.mcp_client.connect()
 
         try:
+            # Read database schema and data dictionary from MCP Resource
+            resource_uri = "network://database/schema"
+            resource = await self.mcp_client.read_resource(resource_uri)
+
+            self.database_schema = "\n".join(
+                item.text
+                for item in resource.contents
+                if hasattr(item, "text")
+            )
+
+            # Initialize conversation history with the system message
+            self.messages = [
+                self.agent.build_system_message(self.database_schema)
+            ]
+
             # Retrieve available MCP tools
             mcp_tools = await self.mcp_client.list_tools()
 
@@ -45,8 +63,11 @@ class AgentRunner:
 
         total_start = time.perf_counter()
 
-        # Build the conversation messages
-        messages = self.agent.build_messages(user_message)
+        # Add the new user message to conversation history
+        self.messages.append({
+            "role": "user",
+            "content": user_message
+        })
 
         # Start the agent execution loop
         for _ in range(self.max_iterations):
@@ -54,7 +75,7 @@ class AgentRunner:
             # Display the size of each conversation message
             print("\n--- Message Size ---")
 
-            for index, message in enumerate(messages):
+            for index, message in enumerate(self.messages):
                 content = message.get("content", "")
 
                 if isinstance(content, str):
@@ -68,9 +89,9 @@ class AgentRunner:
 
             llm_start = time.perf_counter()
 
-            # Send the request to the LLM
+            # Send the conversation history to the LLM
             response = self.agent.llm_client.process_request(
-                messages=messages,
+                messages=self.messages,
                 tools=self.tools
             )
 
@@ -88,6 +109,10 @@ class AgentRunner:
 
             # Return the final answer if no tool call is requested
             if interpreted_response["type"] == "final_answer":
+
+                # Save the assistant response in conversation history
+                self.messages.append(response["message"])
+
                 print(
                     f"Final answer generation time: {llm_time:.2f} seconds"
                 )
@@ -127,15 +152,11 @@ class AgentRunner:
                 if hasattr(item, "text")
             ]
 
-            print("\n--- MCP Tool Result ---")
-            print("\n".join(result_content))
-            print("-----------------------\n")
+            # Add the assistant tool call to conversation history
+            self.messages.append(response["message"])
 
-            # Add the assistant tool call to the conversation history
-            messages.append(response["message"])
-
-            # Add the tool execution result to the conversation history
-            messages.append({
+            # Add the tool execution result to conversation history
+            self.messages.append({
                 "role": "tool",
                 "content": "\n".join(result_content)
             })

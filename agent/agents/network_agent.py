@@ -11,17 +11,43 @@ class NetworkAgent:
         self.system_prompt = NETWORK_AGENT_SYSTEM_PROMPT
 
 
-    def build_messages(self, user_message: str) -> list[dict]:
-        return [
-            {
-                "role": "system",
-                "content": self.system_prompt
-            },
-            {
-                "role": "user",
-                "content": user_message
-            }
-        ]
+    # def build_messages(self, user_message: str, database_schema: str) -> list[dict]:
+    #     return [
+    #         {
+    #             "role": "system",
+    #             "content": f"""{self.system_prompt}
+    #             Database Schema and Data Dictionary:
+    #             {database_schema}"""
+    #         },
+    #         {
+    #             "role": "user",
+    #             "content": user_message
+    #         }
+    #     ]
+
+
+    def build_system_message(self, database_schema: str) -> dict:
+        return {
+            "role": "system",
+            "content": f"""{self.system_prompt}
+                        Database Schema and Data Dictionary:
+                        {database_schema}"""
+        }
+
+    
+    # def build_messages(self, user_message: str, database_schema: str) -> list[dict]:
+    #     return [
+    #         {
+    #             "role": "system",
+    #             "content": self.system_prompt, 
+    #             "database_schema": database_schema
+    #         },
+    #         {
+    #             "role": "user",
+    #             "content": user_message,
+    #             "database_schema": database_schema
+    #         }
+    #     ]
 
     
     # def process_request(self, messages: list[dict]):

@@ -210,10 +210,11 @@ Important Interpretation Rules:
     8. The JSON structure describes the observed scenario configuration.
        It does not replace business-domain confirmation where definitions
        are still uncertain.
+
+    9. Technology generation mapping:
+       - 4G consists of layers L1, L2, L3, L4, and L5.
+       - 5G consists of layer N1.
 """
-
-
-
 
 
 RESULTS_TABLE_DESCRIPTION = """
@@ -251,22 +252,22 @@ Columns:
         Site identifier.
 
     L1800:
-        Number of existing 1800 MHz technology layers (2L).
+        Number of existing 1800 MHz technology layers (L2).
 
     L2600:
-        Number of existing 2600 MHz technology layers (1L).
+        Number of existing 2600 MHz technology layers (L1).
 
     L2100:
-        Number of existing 2100 MHz technology layers (3L).
+        Number of existing 2100 MHz technology layers (L3).
 
     L2300:
-        Number of existing 2300 MHz technology layers (5L).
+        Number of existing 2300 MHz technology layers (L5).
 
     L900:
-        Number of existing 900 MHz technology layers (4L).
+        Number of existing 900 MHz technology layers (L4).
 
     N3500:
-        Number of existing 3500 MHz technology layers (1N).
+        Number of existing 3500 MHz technology layers (N1).
 
     ADD_Expantion_flag:
         Flag indicating whether the site is subject to expansion.
@@ -430,4 +431,11 @@ Important Interpretation Rules:
     8. The descriptions in this document are based on the provided
        data dictionary. Fields with unconfirmed meanings must be treated
        as undefined until clarified by the domain expert.
+
+    9. When calculating the total number of added 4G layers,
+       sum the following columns:
+       ADD_L2600, ADD_L1800, ADD_L2100, ADD_L900, ADD_L2300.
+
+    10. When calculating the total number of added 5G layers,
+        use ADD_N3500.
 """

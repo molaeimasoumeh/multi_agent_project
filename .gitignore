@@ -2,4 +2,4 @@ venv/
 __pycache__/
 *.pypyc
 .env
-data/network_readonly.db
+data/MyDatabase_v3.db

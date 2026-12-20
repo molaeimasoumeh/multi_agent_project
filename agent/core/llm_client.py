@@ -96,7 +96,7 @@ class OllamaClient:
             "think": False,
             "options": {
                 "num_ctx": 8192,
-                "num_predict": 512
+                "num_predict": 1024
             }
         }
 

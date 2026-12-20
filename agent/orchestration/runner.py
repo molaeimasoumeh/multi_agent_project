@@ -143,6 +143,9 @@ class AgentRunner:
                 interpreted_response["arguments"]
             )
 
+            print("Tool name:", interpreted_response["tool_name"])
+            print("Tool arguments:", interpreted_response["arguments"])
+
             tool_time = time.perf_counter() - tool_start
             print(
                 f"MCP tool execution time: {tool_time:.2f} seconds"
@@ -175,12 +178,7 @@ class AgentRunner:
             f"Maximum agent iterations reached: {self.max_iterations}"
         )
 
-    async def execute_tool(
-        self,
-        tool_name: str,
-        arguments: dict
-    ):
-
+    async def execute_tool(self, tool_name: str, arguments: dict):
         # Execute the requested tool through the MCP Client
         result = await self.mcp_client.call_tool(
             tool_name,

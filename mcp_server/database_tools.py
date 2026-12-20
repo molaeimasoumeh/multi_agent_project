@@ -7,8 +7,8 @@ from mcp_server.table_descriptions import (
 
 
 ALLOWED_TABLES = {
-    "Results",
-    "Scenarios"
+    "Results"
+    # "Scenarios"
     # "site_traffic",
     # "vw_summary",
     # "vw_results",

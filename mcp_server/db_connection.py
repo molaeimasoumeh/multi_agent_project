@@ -7,7 +7,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 # Define the database file path
-DB_PATH = PROJECT_ROOT / "data" / "network_readonly.db"
+DB_PATH = PROJECT_ROOT / "data" / "MyDatabase_v3.db"
 
 
 def get_connection():

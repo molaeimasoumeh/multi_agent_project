@@ -1,0 +1,59 @@
+document: ontology
+version: "1.0.0"
+entities:
+  Scenario: {identity: [scenario_name], business_term: scenario, storage: Scenarios}
+  SiteResult: {identity: [result_id], storage: Results}
+  SiteCode: {identity: [site_code], business_term: site_code, representation: Results.SiteCode}
+  ModeledLocation:
+    identity: [scenario_name, site_code, child_sequence]
+    business_term: modeled_location
+    representation: Derived from results within the current saved plan.
+  OriginalLocation: {subtype_of: ModeledLocation, predicate: "nthChild = 0"}
+  ChildLocation: {subtype_of: ModeledLocation, business_term: child_location, predicate: "nthChild > 0"}
+  PersianYear: {identity: [year], business_term: expansion_year, representation: Results.Year}
+  Vendor: {identity: [vendor_name], business_term: vendor, representation: Results.Vendor}
+  RadioLayer: {identity: [layer], business_term: radio_layer, representation: column_families}
+  LayerAddition:
+    identity: [result_id, layer]
+    representation: Derived by unpivoting the six positive band-addition flags.
+  EbrDeferral:
+    identity: [result_id]
+    business_term: ebr_deferral
+    representation: Derived from a nonzero EBR_Layer code.
+  TrafficForecast:
+    identity: [scenario_name, model_type]
+    representation: Saved JSON object, with model_type expansion or legacy_financing.
+  ForecastMonth: {identity: [scenario_name, model_type, month_key], representation: MonthlyForecast array item}
+  TariffEvent: {identity: [scenario_name, model_type, month_key], business_term: tariff_increase}
+relationships:
+  - {subject: Scenario, predicate: hasResult, object: SiteResult, objects_per_subject: "0..*", subjects_per_object: "0..1", constraint: "Exact Results.Scenario = Scenarios.Name; logical join with no physical foreign key."}
+  - {subject: SiteResult, predicate: describesLocation, object: ModeledLocation, objects_per_subject: "0..1", subjects_per_object: "1..*", constraint: "Use for modeled years. A baseline row describes source traffic at the original site code."}
+  - {subject: SiteResult, predicate: belongsToYear, object: PersianYear, objects_per_subject: "1", subjects_per_object: "0..*"}
+  - {subject: SiteResult, predicate: hasVendor, object: Vendor, objects_per_subject: "0..1", subjects_per_object: "0..*"}
+  - {subject: ModeledLocation, predicate: belongsToSiteCode, object: SiteCode, objects_per_subject: "1", subjects_per_object: "1..*"}
+  - {subject: ChildLocation, predicate: followsLocation, object: ModeledLocation, objects_per_subject: "0..1", subjects_per_object: "0..1", constraint: "In modeled data the creator has the same scenario and site code and child sequence one less. There is no stored parent foreign key."}
+  - {subject: SiteResult, predicate: hasLayerAddition, object: LayerAddition, objects_per_subject: "0..6", subjects_per_object: "1"}
+  - {subject: LayerAddition, predicate: addsLayer, object: RadioLayer, objects_per_subject: "1", subjects_per_object: "0..*"}
+  - {subject: SiteResult, predicate: hasEbrDeferral, object: EbrDeferral, objects_per_subject: "0..1", subjects_per_object: "1"}
+  - {subject: EbrDeferral, predicate: defersLayer, object: RadioLayer, objects_per_subject: "0..1", subjects_per_object: "0..*", constraint: "Codes 1–6 identify a layer. Code 12 represents a new location."}
+  - {subject: Scenario, predicate: hasTrafficForecast, object: TrafficForecast, objects_per_subject: "0..2", subjects_per_object: "1"}
+  - {subject: TrafficForecast, predicate: hasMonth, object: ForecastMonth, objects_per_subject: "0..*", subjects_per_object: "1"}
+  - {subject: TrafficForecast, predicate: hasTariffEvent, object: TariffEvent, objects_per_subject: "0..*", subjects_per_object: "1"}
+code_sets:
+  vendor:
+    "0": nokia
+    "1": huawei
+    "2": ericsson
+  layers:
+    L2600: {bucket: L1, ebr_code: 1, technology: LTE, frequency_mhz: 2600}
+    L1800: {bucket: L2, ebr_code: 2, technology: LTE, frequency_mhz: 1800}
+    L2100: {bucket: L3, ebr_code: 3, technology: LTE, frequency_mhz: 2100}
+    L900: {bucket: L4, ebr_code: 4, technology: LTE, frequency_mhz: 900}
+    L2300: {bucket: L5, ebr_code: 5, technology: LTE, frequency_mhz: 2300}
+    N3500: {bucket: N1, ebr_code: 6, technology: NR, frequency_mhz: 3500}
+  other_ebr_codes: {"0": no_deferral, "12": new_location}
+  city_type_bitmask: {"0": None, "1": METRO, "2": MARKAZ, "4": CITY, "8": OTHER}
+source_refs:
+  - Model/Enums.cs
+  - Model/Scenario.cs
+  - Site_Helper.cs

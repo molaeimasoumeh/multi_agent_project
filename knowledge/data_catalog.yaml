@@ -1,0 +1,76 @@
+document: data_catalog
+version: "1.0.0"
+product: MCI Network Planning
+release: mcp_database_v1
+purpose: Read-only scenario discovery, scenario assumptions, site expansion reporting and plan comparison.
+documents:
+  data_dictionary: {file: data_dictionary.yaml, purpose: "Physical columns, SQLite types, units and supported scenario JSON paths."}
+  business_glossary: {file: business_glossary.yaml, purpose: "Business terminology and aliases."}
+  business_to_technical_mapping: {file: business_to_technical_mapping.yaml, purpose: "Maps business terms to fields, semantic definitions and query IDs."}
+  semantic_layer: {file: semantic_layer.yaml, purpose: "Joins, dimensions, measures and aggregation rules."}
+  data_catalog: {file: data_catalog.yaml, purpose: "Entry point, dataset scope and MCP integration contract."}
+  ontology: {file: ontology.yaml, purpose: "Domain entities, relationships and enumerations."}
+  verified_queries: {file: verified_queries.yaml, purpose: "Parameterized SQLite query templates and verification evidence."}
+database:
+  engine: SQLite
+  runtime_file: MyDatabase.db
+  resolution: "The application uses Application.StartupPath/MyDatabase.db. Configure the MCP server with an explicit path to the equivalent runtime database."
+  path_source: Engine.cs
+  verification_path: bin/Debug/MyDatabase.db
+  path_base: Network_Financing
+  allowed_tables: [Scenarios, Results]
+  sqlite_features: [CTE, JSON functions]
+assets:
+  Scenarios:
+    kind: scenario_metadata_and_assumptions
+    grain: scenario_name
+    key: [Name]
+    freshness_column: ExecutedTime
+    writer: Repository/Scenario_Repository.cs
+    contents: Persisted name, batch, last execution time and serialized scenario settings.
+    common_uses: [scenario discovery, tariff lookup, forecast assumptions]
+  Results:
+    kind: site_expansion_facts
+    grain: [Scenario, Year, SiteCode, nthChild]
+    key: [Id]
+    freshness_source: Scenarios.ExecutedTime through the logical join.
+    writer: Repository/SiteResult_Repository.cs
+    contents: Baseline traffic and annual location-level expansion, demand, capacity and base-cost outputs.
+    common_uses: [annual expansion reporting, vendor and layer reporting, site drilldown, scenario comparisons]
+data_lifecycle:
+  - "Engine.Start calculates the plan and replaces Results rows for that scenario. It upserts the scenario snapshot and execution time in the same transaction."
+  - "A scenario name identifies the latest persisted calculation. The two tables have no historical run ID."
+  - The current app can rebuild legacy plans in memory for comparison. MCP queries describe the persisted plan and its saved year coverage.
+  - Use a single statement or one read transaction when reading metadata and results together.
+  - "The root MyDatabase0.db through MyDatabase3.db files contain Results but lack Scenarios. The Debug5.x databases inspected contain older plan years."
+out_of_scope:
+  - SUMMARY_SCENARIO and reporting views
+  - Source site traffic and inventory tables
+  - On-disk .Sceraiojson scenario files
+  - In-memory financial calculations, sensitivity outputs and warehouse or purchase-request variants
+mcp_integration:
+  starting_point: Load this catalog, resolve the user's terminology via the glossary and mapping, then choose a template or build a query using the semantic layer.
+  connection: Open the configured database read-only and verify the two allowed tables and referenced columns.
+  query_contract:
+    statement: Single SELECT, including SELECT with CTEs.
+    sources: Only the allowed physical tables and documented SQLite functions required by the query.
+    parameters: Bind values to named parameters. Choose identifiers from the dictionary and ontology.
+    detail_limits: {default_rows: 100, maximum_rows: 500}
+    detail_order: Use a stable ORDER BY for bounded detail queries.
+    intent_preference: Use the verified template when one matches the user's question.
+  enforcement: "This document describes the server contract. The MCP implementation must enforce read-only access, statement and source restrictions, parameter validation and bounded detail output."
+  response_context: Return scenario identity, stored Persian year or month, metric units and relevant coverage. Describe absent years or optional JSON fields as unavailable.
+quality_checks:
+  query_id: data_quality_checks
+  expected_zero:
+    - invalid_scenario_names
+    - invalid_scenario_json
+    - json_name_mismatches
+    - orphan_result_rows
+    - scenarios_without_results
+    - duplicate_modeled_grain_groups
+    - unknown_vendor_rows
+  notes:
+    - Count raw records and validate grain before trusting location totals.
+    - "An empty database or missing tables can indicate a new installation. Check schema separately from coverage."
+    - Inspect execution time and year coverage before comparing plans.

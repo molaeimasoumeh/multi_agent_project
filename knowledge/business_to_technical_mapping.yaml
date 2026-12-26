@@ -1,0 +1,140 @@
+document: business_to_technical_mapping
+version: "1.0.0"
+glossary: business_glossary.yaml
+dictionary: data_dictionary.yaml
+semantics: semantic_layer.yaml
+query_library: verified_queries.yaml
+mappings:
+  scenario:
+    fields: [Scenarios.Name, Scenarios.Content, Results.Scenario]
+    semantic_fields: [scenario_name]
+    query_ids: [list_scenarios, scenario_year_coverage]
+    example: Which scenarios have been run, and which years does each cover?
+  execution_time:
+    fields: [Scenarios.ExecutedTime]
+    semantic_fields: [execution_time]
+    query_ids: [list_scenarios]
+    example: Which plan was executed most recently?
+  recorded_batch:
+    fields: [Scenarios.Batch, "Scenarios.Content#$.Batch"]
+    semantic_fields: [recorded_batch]
+    query_ids: [list_scenarios, scenario_assumptions]
+    rule: Use the column for recorded batch and the JSON field for the saved payload's batch.
+  baseline:
+    fields: [Results.Year, Results.SumDailyVolumeGB, Results.Vendor]
+    semantic_fields: [year, vendor_name, baseline_daily_traffic_gb]
+    query_ids: [baseline_traffic_by_vendor]
+    example: What is the input baseline daily traffic by vendor for this scenario?
+  expansion_year:
+    fields: [Results.Year]
+    semantic_fields: [year]
+    query_ids: [scenario_year_coverage, year_vendor_summary, compare_scenarios_by_year]
+    rule: Resolve a Persian calendar year from the saved coverage before querying an ordinal expansion year.
+  site_code:
+    fields: [Results.SiteCode]
+    semantic_fields: [site_code, site_code_count]
+    query_ids: [site_plan_history, year_vendor_summary]
+    rule: Use an exact site code for detail. Count distinct site codes for the number represented in a year.
+  modeled_location:
+    fields: [Results.Scenario, Results.Year, Results.SiteCode, Results.nthChild, Results.Site_ID]
+    semantic_fields: [modeled_location_count, child_sequence, site_id]
+    query_ids: [site_plan_history, year_vendor_summary]
+    rule: Use child sequence with site code to identify a location within a scenario. Confirm grain uniqueness for counts.
+  child_location:
+    fields: [Results.SiteCode, Results.nthChild, Results.Has_Child]
+    semantic_fields: [site_code, child_sequence]
+    query_ids: [site_plan_history]
+    rule: A positive child sequence identifies a child. Has_Child expresses whether that location has a descendant.
+  new_location:
+    fields: [Results.is_new]
+    semantic_fields: [new_location_count]
+    query_ids: [year_vendor_summary, site_plan_history]
+    rule: Count rows with is_new = 1 within the year.
+  vendor:
+    fields: [Results.Vendor]
+    semantic_fields: [vendor_name]
+    query_ids: [year_vendor_summary, baseline_traffic_by_vendor, added_layers_by_band]
+    rule: Normalize the stored code before grouping or matching a vendor name.
+  radio_layer:
+    fields:
+      - Results.L2600
+      - Results.L1800
+      - Results.L2100
+      - Results.L900
+      - Results.L2300
+      - Results.N3500
+      - "Results.ADD_<layer>"
+      - "Results.CAP_ADD_<layer>"
+      - "Results.ADD_<layer>_capex"
+    semantic_fields: [layer, added_layer_count, layer_recipient_count, added_hourly_capacity_gb]
+    query_ids: [added_layers_by_band]
+    rule: Expand the six physical column families using the ontology's allowed bands. The query returns annual addition events by band.
+  expansion_flag:
+    fields: [Results.ADD_Expantion_flag]
+    semantic_fields: [flagged_expansion_count]
+    query_ids: [year_vendor_summary]
+    rule: For locations with any added layer, use layer_recipient_count.
+  planned_daily_demand:
+    fields: [Results.D_XXXX_GB]
+    semantic_fields: [planned_daily_demand_gb]
+    query_ids: [year_vendor_summary, compare_scenarios_by_year, site_plan_history]
+  starting_daily_volume:
+    fields: [Results.SumDailyVolumeGB]
+    semantic_fields: [baseline_daily_traffic_gb]
+    query_ids: [baseline_traffic_by_vendor, site_plan_history]
+  busy_hour_ratio:
+    fields: [Results.BH_Daily_Ratio]
+    query_ids: [site_plan_history]
+    rule: Return the per-location factor. A network sum of conversion factors has no business meaning.
+  hourly_capacity:
+    fields: [Results.Total_Current_Hourly_Capacity, "Results.CAP_ADD_<layer>", Results.CapacityFinal]
+    semantic_fields: [existing_hourly_capacity_gb, added_hourly_capacity_gb, final_hourly_capacity_gb]
+    query_ids: [year_vendor_summary, added_layers_by_band, site_plan_history, compare_scenarios_by_year]
+  equipment_capex:
+    fields: [Results.add_capex_dollar, "Results.ADD_<layer>_capex"]
+    semantic_fields: [equipment_capex_usd]
+    query_ids: [year_vendor_summary, added_layers_by_band, compare_scenarios_by_year]
+  local_service_capex:
+    fields: [Results.add_capex_lcl]
+    semantic_fields: [local_service_capex_toman]
+    query_ids: [year_vendor_summary, site_plan_history]
+  civil_work_capex:
+    fields: [Results.CivilWorkPrice, Results.is_new]
+    semantic_fields: [civil_work_toman]
+    query_ids: [year_vendor_summary, site_plan_history]
+    rule: Include this cost once per newly created location.
+  ebr_deferral:
+    fields: [Results.EBR_Layer, Results.EBR_Capacity, Results.EBR_Saving_capex_Layers, Results.EBR_Saving_capex_Civil]
+    semantic_fields: [ebr_code, ebr_event_count, ebr_equipment_saving_usd, ebr_civil_saving_toman]
+    query_ids: [ebr_by_vendor_and_layer]
+  unserved_daily_demand:
+    fields: [Results.ebr_unserved_vol_D_GB, Results.NewLoc_unserved_vol_D_GB]
+    semantic_fields: [ebr_unserved_daily_gb, new_location_unserved_daily_gb]
+    query_ids: [year_vendor_summary, ebr_by_vendor_and_layer]
+    rule: Return the two modeled causes separately when the question is about unserved demand.
+  expansion_traffic_forecast:
+    fields: ["Scenarios.Content#$.ExpansionTrafficModel"]
+    query_ids: [scenario_assumptions, monthly_expansion_forecast, stored_expansion_growth]
+    rule: Use the saved expansion forecast to derive year- or baseline-period growth. Label a missing model as unavailable in the stored payload.
+  legacy_traffic_forecast:
+    fields: ["Scenarios.Content#$.TrafficModel", "Scenarios.Content#$.Grth1", "Scenarios.Content#$.Grth2", "Scenarios.Content#$.Grth3", "Scenarios.Content#$.Grth4", "Scenarios.Content#$.Grth5"]
+    query_ids: [scenario_assumptions, tariff_schedule]
+    rule: Keep saved growth slots separate from growth calculated from the calendar-aligned forecast.
+  tariff_increase:
+    fields:
+      - "Scenarios.Content#$.ExpansionTrafficModel.Inputs.TariffIncreasePercentByMonth"
+      - "Scenarios.Content#$.TrafficModel.Inputs.TariffIncreasePercentByMonth"
+    query_ids: [tariff_schedule]
+    rule: Choose the model explicitly. Preserve the Persian month key and report the raw saved percentage.
+  annual_dollar_growth:
+    fields: ["Scenarios.Content#$.DollarGrowthPercentByYear"]
+    query_ids: [scenario_assumptions]
+    rule: Report saved values first. The app's default for an absent array is five annual rates of 45%.
+  comparison_financials:
+    status: unavailable_in_v1
+    reason: The application computes monthly comparison outputs at runtime from configuration, timing, selected filters and saved site results.
+intent_resolution:
+  "How many sites?": Ask whether the user means original site codes, modeled locations or new locations if the question does not specify.
+  "Total CAPEX": Resolve currency, whether base equipment or services/civil cost is requested, and whether the user means the comparison screen's adjusted CAPEX.
+  "Traffic growth": Resolve saved assumption slots, calendar expansion forecast growth, or year-over-year site daily demand.
+  "All scenarios": Group by scenario and disclose year coverage. Treat each scenario as a separate alternative.

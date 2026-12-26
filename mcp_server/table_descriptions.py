@@ -146,12 +146,12 @@ Technology Layer Profiles:
     VendorSettings also contains TechLayerProfiles, which defines
     configuration profiles for the following technology layers:
 
-        - L1
-        - L2
-        - L3
-        - L4
-        - L5
-        - N1
+        - 1L
+        - 2L
+        - 3L
+        - 4L
+        - 5L
+        - 1N
 
     Each layer profile contains:
 
@@ -212,8 +212,8 @@ Important Interpretation Rules:
        are still uncertain.
 
     9. Technology generation mapping:
-       - 4G consists of layers L1, L2, L3, L4, and L5.
-       - 5G consists of layer N1.
+       - 4G consists of layers 1L, 2L, 3L, 4L, and 5L.
+       - 5G consists of layer 1N.
 """
 
 
@@ -252,22 +252,22 @@ Columns:
         Site identifier.
 
     L1800:
-        Number of existing 1800 MHz technology layers (L2).
+        Number of existing 1800 MHz technology layers (2L).
 
     L2600:
-        Number of existing 2600 MHz technology layers (L1).
+        Number of existing 2600 MHz technology layers (1L).
 
     L2100:
-        Number of existing 2100 MHz technology layers (L3).
+        Number of existing 2100 MHz technology layers (3L).
 
     L2300:
-        Number of existing 2300 MHz technology layers (L5).
+        Number of existing 2300 MHz technology layers (5L).
 
     L900:
-        Number of existing 900 MHz technology layers (L4).
+        Number of existing 900 MHz technology layers (4L).
 
     N3500:
-        Number of existing 3500 MHz technology layers (N1).
+        Number of existing 3500 MHz technology layers (1N).
 
     ADD_Expantion_flag:
         Flag indicating whether the site is subject to expansion.

@@ -1,25 +1,20 @@
 from mcp_server.db_connection import get_connection
+
 import sqlglot
 from sqlglot import exp
-from mcp_server.table_descriptions import (
-    SCENARIOS_TABLE_DESCRIPTION, RESULTS_TABLE_DESCRIPTION
-)
 
 
+# Keep the allowlist restrictive until the runtime database is verified.
 ALLOWED_TABLES = {
     "Results"
-    # "Scenarios"
-    # "site_traffic",
-    # "vw_summary",
-    # "vw_results",
-    # "vw_REPORT_SCENARIO",
-    # "vw_RevCapexCompare"
 }
 
-MAX_QUERY_ROWS = 100
+DEFAULT_PAGE_SIZE = 100
+MAX_PAGE_SIZE = 1000
 
 
 def get_database_schema():
+
     connection = get_connection()
 
     try:
@@ -40,26 +35,30 @@ def get_database_schema():
 
 
 def get_table_columns(table_name: str):
+
     connection = get_connection()
 
     try:
-        # Check whether the table or view exists
         check_query = """
             SELECT name
             FROM sqlite_master
             WHERE type IN ('table', 'view')
-              AND name = ?
+            AND name = ?
         """
 
         exists = connection.execute(
-            check_query, (table_name,)
+            check_query,
+            (table_name,)
         ).fetchone()
 
         if exists is None:
-            raise ValueError(f"Table or view not found: {table_name}")
+            raise ValueError(
+                f"Table or view not found: {table_name}"
+            )
 
-        # Get column information
-        query = f"PRAGMA table_info('{table_name}')"
+        # Escape the identifier before using it in PRAGMA.
+        safe_table_name = table_name.replace("'", "''")
+        query = f"PRAGMA table_info('{safe_table_name}')"
 
         result = connection.execute(query).fetchall()
 
@@ -69,11 +68,12 @@ def get_table_columns(table_name: str):
         connection.close()
 
 
-
 def get_table_schema(table_name: str):
-    # Check whether the table is allowed
+
     if table_name not in ALLOWED_TABLES:
-        raise ValueError(f"Access to this table is not allowed: {table_name}")
+        raise ValueError(
+            f"Access to this table is not allowed: {table_name}"
+        )
 
     columns = get_table_columns(table_name)
 
@@ -90,58 +90,43 @@ def get_table_schema(table_name: str):
     }
 
 
-# def get_full_database_schema():
-
-#     # Get all tables and views
-#     database_objects = get_database_schema()
-
-#     full_schema = {}
-
-#     for obj in database_objects:
-
-#         # Get the object name and type
-#         object_name = obj["name"]
-#         object_type = obj["type"]
-
-#         # Get columns of the current object
-#         columns = get_table_columns(object_name)
-
-#         # Store object information
-#         full_schema[object_name] = {
-#             "type": object_type,
-#             "columns": [
-#                 {
-#                     "name": column["name"],
-#                     "type": column["type"],
-#                     "primary_key": bool(column["pk"])
-#                 }
-#                 for column in columns
-#             ]
-#         }
-
-#     return full_schema
-
-
-
 def get_allowed_database_schema():
-
-    table_descriptions = {
-        "Scenarios": SCENARIOS_TABLE_DESCRIPTION,
-        "Results": RESULTS_TABLE_DESCRIPTION
-    }
 
     schema = {}
 
-    for table_name in ALLOWED_TABLES:
+    for table_name in sorted(ALLOWED_TABLES):
 
         table_info = get_table_schema(table_name)
 
         schema[table_name] = {
-            "description": table_descriptions[table_name],
             "columns": table_info["columns"]
         }
 
     return schema
+
+
+def get_query_tables(statement):
+
+    cte_names = {
+        cte.alias
+        for cte in statement.find_all(exp.CTE)
+    }
+
+    all_tables = statement.find_all(exp.Table)
+
+    table_names = set()
+
+    for table in all_tables:
+
+        # Reject database-qualified or catalog-qualified table references.
+        if table.db or table.catalog:
+            raise ValueError(
+                "Database-qualified table references are not allowed."
+            )
+
+        table_names.add(table.name)
+
+    return table_names - cte_names
 
 
 def validate_sql(query: str):
@@ -150,109 +135,112 @@ def validate_sql(query: str):
         raise ValueError("SQL query cannot be empty.")
 
     try:
-        statements = sqlglot.parse(query, read="sqlite")
+        statements = sqlglot.parse(
+            query,
+            read="sqlite"
+        )
+
     except sqlglot.errors.ParseError as error:
-        raise ValueError(f"Invalid SQL query: {error}")
+        raise ValueError(
+            f"Invalid SQL query: {error}"
+        ) from error
 
     if len(statements) != 1:
-        raise ValueError("Only one SQL statement is allowed.")
+        raise ValueError(
+            "Only one SQL statement is allowed."
+        )
 
     statement = statements[0]
 
     if not isinstance(statement, exp.Query):
-        raise ValueError("Only SELECT queries are allowed.")
+        raise ValueError(
+            "Only SELECT queries are allowed."
+        )
 
-    # Extract tables used in the query
+    # Pagination is managed by this tool, not by the model.
+    if statement.find(exp.Limit) or statement.find(exp.Offset):
+        raise ValueError(
+            "Do not use LIMIT or OFFSET. "
+            "The database tool manages pagination automatically."
+        )
+
     table_names = get_query_tables(statement)
 
-    # Check whether all tables are allowed
     unauthorized_tables = table_names - ALLOWED_TABLES
 
     if unauthorized_tables:
         raise ValueError(
-            f"Access to these tables is not allowed: {unauthorized_tables}"
+            "Access to these tables is not allowed: "
+            f"{sorted(unauthorized_tables)}"
         )
 
     return statement
 
 
-def get_query_tables(statement):
-    # Extract CTE names
-    cte_names = {
-        cte.alias
-        for cte in statement.find_all(exp.CTE)
-    }
+def execute_readonly_query(
+    query: str,
+    offset: int = 0,
+    page_size: int = DEFAULT_PAGE_SIZE
+):
 
-    # Extract all referenced table names
-    all_tables = statement.find_all(exp.Table)
+    if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+        raise ValueError(
+            "Offset must be a non-negative integer."
+        )
 
-    table_names = {
-        table.name
-        for table in all_tables
-    }
+    if (
+        isinstance(page_size, bool)
+        or not isinstance(page_size, int)
+        or not 1 <= page_size <= MAX_PAGE_SIZE
+    ):
+        raise ValueError(
+            f"Page size must be between 1 and {MAX_PAGE_SIZE}."
+        )
 
-    # Exclude CTE names from table names
-    table_names -= cte_names
-
-    return table_names
-
-
-
-def execute_readonly_query(query: str):
-
-    # Validate the SQL query
     statement = validate_sql(query)
 
-    # Convert the parsed statement back to SQL
     safe_query = statement.sql(dialect="sqlite")
+
+    paginated_query = (
+        f"{safe_query} LIMIT ? OFFSET ?"
+    )
 
     connection = get_connection()
 
     try:
-        # Execute the query
-        cursor = connection.execute(safe_query)
 
-        # Fetch one extra row to detect whether results were truncated
-        rows = cursor.fetchmany(MAX_QUERY_ROWS + 1)
+        cursor = connection.execute(
+            paginated_query,
+            (page_size + 1, offset)
+        )
 
-        # Check whether the result exceeds the maximum row limit
-        is_truncated = len(rows) > MAX_QUERY_ROWS
+        rows = cursor.fetchmany(page_size + 1)
 
-        # Keep only the allowed number of rows
-        rows = rows[:MAX_QUERY_ROWS]
+        has_more = len(rows) > page_size
+
+        rows = rows[:page_size]
+
+        next_offset = (
+            offset + len(rows)
+            if has_more
+            else None
+        )
 
         return {
             "rows": [dict(row) for row in rows],
-            "row_count": len(rows),
-            "truncated": is_truncated,
+            "returned_rows": len(rows),
+            "offset": offset,
+            "page_size": page_size,
+            "has_more": has_more,
+            "next_offset": next_offset,
             "message": (
-                f"Only the first {MAX_QUERY_ROWS} rows are returned. "
-                "The result contains more rows."
-                if is_truncated
-                else "All matching rows are returned."
+                "More rows are available. "
+                "Request the next page using next_offset."
+                if has_more
+                else "This is the last page. "
+                     "No additional rows are available."
             )
         }
 
     finally:
         connection.close()
-
-
-# def execute_readonly_query(query: str):
-
-#     # Validate the SQL query
-#     statement = validate_sql(query)
-
-#     # Convert the parsed statement back to SQL
-#     safe_query = statement.sql(dialect="sqlite")
-
-#     connection = get_connection()
-
-#     try:
-#         # Execute the validated query
-#         result = connection.execute(safe_query).fetchall()
-
-#         # Convert rows to dictionaries
-#         return [dict(row) for row in result]
-
-#     finally:
-#         connection.close()

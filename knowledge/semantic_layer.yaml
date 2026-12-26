@@ -1,0 +1,108 @@
+document: semantic_layer
+version: "1.0.0"
+dialect: sqlite
+status: logical_contract
+description: Expressions for generating SQLite queries. Physical tables remain Results and Scenarios. Use r and s as SQL aliases in these expressions.
+models:
+  scenario:
+    table: Scenarios
+    alias: s
+    grain: scenario_name
+    usable_key_predicate: "s.Name IS NOT NULL AND trim(s.Name) <> ''"
+  site_result:
+    table: Results
+    alias: r
+    grain: [scenario_name, year, site_code, child_sequence]
+    row_key: r.Id
+joins:
+  scenario_for_result:
+    condition: r.Scenario = s.Name
+    cardinality: many_to_zero_or_one
+    exact_match: true
+    required_for_business_results: true
+    audit_join: "Use LEFT JOIN or NOT EXISTS to detect unlinked results."
+segments:
+  baseline: "r.Year = 1404"
+  current_expansion_year_range: "r.Year BETWEEN 1406 AND 1410"
+  stored_expansion: "r.Year BETWEEN 1405 AND 1410"
+  original_location: "r.nthChild = 0"
+  child_location: "r.nthChild > 0"
+  new_location: "r.is_new = 1"
+  ebr_deferral: "r.EBR_Layer <> 0"
+  layer_recipient: "r.ADD_L2600 = 1 OR r.ADD_L1800 = 1 OR r.ADD_L2100 = 1 OR r.ADD_L900 = 1 OR r.ADD_L2300 = 1 OR r.ADD_N3500 = 1"
+dimensions:
+  scenario_name: {sql: s.Name, type: text}
+  result_scenario_name: {sql: r.Scenario, type: text}
+  result_id: {sql: r.Id, type: integer}
+  execution_time: {sql: s.ExecutedTime, type: utc_timestamp_text}
+  recorded_batch: {sql: s.Batch, type: text}
+  year: {sql: r.Year, type: integer, calendar: Solar_Hijri}
+  site_code: {sql: r.SiteCode, type: text}
+  child_sequence: {sql: r.nthChild, type: integer}
+  site_id: {sql: r.Site_ID, type: integer}
+  sector_count: {sql: r.Sector, type: integer}
+  ebr_code: {sql: r.EBR_Layer, type: integer}
+  layer: {type: text, source: layer_additions_projection, code_set: ontology.yaml#code_sets.layers}
+  vendor_name:
+    type: text
+    sql: >-
+      CASE lower(trim(r.Vendor))
+        WHEN '0' THEN 'nokia' WHEN 'nokia' THEN 'nokia'
+        WHEN '1' THEN 'huawei' WHEN 'huawei' THEN 'huawei'
+        WHEN '2' THEN 'ericsson' WHEN 'ericsson' THEN 'ericsson'
+        ELSE 'unknown'
+      END
+projections:
+  layer_additions_projection:
+    grain: [result_id, layer]
+    mapping: ontology.yaml#code_sets.layers
+    sql_recipe: "For each band emit one row where its ADD_<layer> flag equals 1. The capacity is CAP_ADD_<layer> and equipment cost is ADD_<layer>_capex. Use UNION ALL or a fixed six-row layer list with CASE."
+    verified_query: added_layers_by_band
+  scenario_json:
+    source: Scenarios.Content
+    valid_json_sql: "CASE WHEN json_valid(s.Content) THEN s.Content END"
+    behavior: Extract documented JSON paths with SQLite JSON functions. Return missing paths as NULL or an empty event series. The current application can supply defaults or migrate legacy fields at load time.
+    fields: data_dictionary.yaml#scenario_json
+metrics:
+  result_row_count: {sql: "COUNT(*)", unit: count, scope: all_results, time_behavior: row_count}
+  site_code_count: {sql: "COUNT(DISTINCT r.SiteCode)", unit: count, scope: single_scenario_year, time_behavior: snapshot}
+  modeled_location_count: {sql: "COUNT(*)", unit: count, scope: single_scenario_year, requires: unique_location_grain, time_behavior: snapshot}
+  new_location_count: {sql: "COUNT(CASE WHEN r.is_new = 1 THEN 1 END)", unit: count, scope: expansion, time_behavior: annual_increment}
+  flagged_expansion_count: {sql: "COUNT(CASE WHEN r.ADD_Expantion_flag = 1 THEN 1 END)", unit: count, scope: expansion, time_behavior: annual_event_count}
+  layer_recipient_count:
+    sql: "COUNT(CASE WHEN r.ADD_L2600 = 1 OR r.ADD_L1800 = 1 OR r.ADD_L2100 = 1 OR r.ADD_L900 = 1 OR r.ADD_L2300 = 1 OR r.ADD_N3500 = 1 THEN 1 END)"
+    unit: count
+    scope: expansion
+    time_behavior: annual_event_count
+  added_layer_count: {sql: "COUNT(*)", input: layer_additions_projection, unit: count, scope: expansion, time_behavior: annual_event_count}
+  baseline_daily_traffic_gb: {sql: "SUM(r.SumDailyVolumeGB)", unit: GB_per_day, scope: baseline, time_behavior: snapshot}
+  planned_daily_demand_gb: {sql: "SUM(r.D_XXXX_GB)", unit: GB_per_day, scope: expansion, time_behavior: snapshot}
+  existing_hourly_capacity_gb: {sql: "SUM(r.Total_Current_Hourly_Capacity)", unit: GB_per_hour, scope: expansion, time_behavior: snapshot}
+  added_hourly_capacity_gb:
+    sql: "SUM(CAP_ADD)"
+    input: layer_additions_projection
+    unit: GB_per_hour
+    scope: expansion
+    time_behavior: annual_increment
+  final_hourly_capacity_gb: {sql: "SUM(r.CapacityFinal)", unit: GB_per_hour, scope: expansion, time_behavior: snapshot}
+  equipment_capex_usd: {sql: "SUM(r.add_capex_dollar)", unit: USD, scope: expansion, time_behavior: annual_increment}
+  local_service_capex_toman: {sql: "SUM(r.add_capex_lcl)", unit: toman, scope: expansion, time_behavior: annual_increment}
+  civil_work_toman: {sql: "SUM(CASE WHEN r.is_new = 1 THEN r.CivilWorkPrice END)", unit: toman, scope: expansion, time_behavior: annual_increment}
+  ebr_event_count: {sql: "COUNT(CASE WHEN r.EBR_Layer <> 0 THEN 1 END)", unit: count, scope: expansion, time_behavior: annual_event_count}
+  ebr_unserved_daily_gb: {sql: "SUM(r.ebr_unserved_vol_D_GB)", unit: GB_per_day, scope: expansion, time_behavior: snapshot}
+  new_location_unserved_daily_gb: {sql: "SUM(r.NewLoc_unserved_vol_D_GB)", unit: GB_per_day, scope: expansion, time_behavior: snapshot}
+  ebr_equipment_saving_usd: {sql: "SUM(r.EBR_Saving_capex_Layers)", unit: USD, scope: expansion, time_behavior: estimated_annual_increment}
+  ebr_civil_saving_toman: {sql: "SUM(r.EBR_Saving_capex_Civil)", unit: toman, scope: expansion, time_behavior: estimated_annual_increment}
+aggregation_rules:
+  - Resolve the exact scenario and actual stored year coverage first. An expansion year number such as Year 1 is an ordinal rather than a calendar year.
+  - "Use one scenario and one explicit year for snapshot totals, or group by both. Treat scenarios as alternatives. Compare them side by side using the same calendar year and filters."
+  - "The current expansion year range filters calendar years. Determine plan vintage separately from its full stored year coverage."
+  - For a current-versus-legacy comparison, identify each plan's first stored expansion year and disclose differing vintages. Use comparable years only.
+  - "Use COUNT(DISTINCT SiteCode) for original site codes represented. Use the modeled location grain for location counts. Define what 'site count' means in the answer."
+  - Include original and child rows when summing network demand or capacity. Additions at existing children are captured by ADD_<layer> flags.
+  - Sum annual increments over separately selected expansion years only when the user requests a period total. Keep snapshots by year.
+  - Keep base USD equipment, toman services and toman civil costs separately labeled. Convert display scales by dividing by 1000000 for million USD or 1000000000 for billion toman.
+  - "SQL SUM skips NULL. Preserve an all-NULL aggregate and disclose partial coverage when present. COUNT-based event metrics count confirmed matches."
+  - "Differentiate absent data, a missing optional JSON model and a measured zero. Never fill a missing scenario/year with zero."
+  - "Monthly scenario forecast PB and site daily demand GB/day have different grains. Aggregate each independently before comparison."
+unsupported_metrics: [monthly_site_revenue, return_filtered_capex, adjusted_financial_capex, break_even, payback, monthly_happy_traffic, warehouse_pr_virtual_plan]

@@ -1,0 +1,133 @@
+document: data_dictionary
+version: "1.0.0"
+dialect: sqlite
+tables:
+  Scenarios:
+    grain: One persisted scenario record per scenario name.
+    primary_key: [Name]
+    columns:
+      Name: {type: TEXT, nullable: true, role: key, description: "Exact scenario name. SQLite permits NULL in this TEXT primary key declaration. The current writer requires a nonblank name."}
+      Content: {type: TEXT, nullable: false, role: json, description: "Serialized scenario settings. SQLite does not enforce JSON validity or a document schema."}
+      Batch: {type: TEXT, nullable: true, role: attribute, description: "Batch label written on insert. The repository upsert updates Content and ExecutedTime, so the column can differ from the current JSON Batch."}
+      ExecutedTime: {type: TEXT, nullable: true, role: timestamp, description: "Latest execution timestamp written by the repository as UTC ISO 8601 round-trip text. Older rows can have NULL."}
+  Results:
+    grain: One persisted row for a scenario, Persian year, and modeled location, including original sites and child locations.
+    primary_key: [Id]
+    logical_grain_key: [Scenario, Year, SiteCode, nthChild]
+    logical_grain_key_enforced: false
+    foreign_keys: []
+    columns:
+      Id: {type: INTEGER, nullable: false, role: key, description: "SQLite row ID and AUTOINCREMENT primary key. PRAGMA reports notnull=0 for this declaration, but stored IDs are non-null."}
+      Scenario: {type: TEXT, nullable: false, role: join_key, description: "Exact scenario name referring logically to Scenarios.Name."}
+      SiteCode: {type: TEXT, nullable: false, role: dimension, description: "Original site code inherited by its modeled child locations."}
+      Year: {type: INTEGER, nullable: false, role: dimension, unit: persian_year, description: "1404 is the stored input baseline. Current plans model 1406–1410. Legacy plans can start in 1405."}
+      Sector: {type: INTEGER, nullable: true, role: attribute, unit: count, description: "Number of sectors for the location. Baseline rows can contain defaults."}
+      Vendor: {type: TEXT, nullable: true, role: dimension, description: "Vendor enum persisted as text codes in the inspected databases. See vendor_name in semantic_layer.yaml."}
+      L1800: {type: INTEGER, nullable: true, role: flag, description: "LTE 1800 layer present before the year's additions."}
+      L2600: {type: INTEGER, nullable: true, role: flag, description: "LTE 2600 layer present before the year's additions."}
+      L2100: {type: INTEGER, nullable: true, role: flag, description: "LTE 2100 layer present before the year's additions."}
+      L2300: {type: INTEGER, nullable: true, role: flag, description: "LTE 2300 layer present before the year's additions."}
+      L900: {type: INTEGER, nullable: true, role: flag, description: "LTE 900 layer present before the year's additions."}
+      N3500: {type: INTEGER, nullable: true, role: flag, description: "NR 3500 layer present before the year's additions."}
+      BH_Daily_Ratio: {type: REAL, nullable: true, role: measure, unit: effective_hours, description: "Daily GB divided by busy-hour GB, clamped to vendor bounds and rounded to three decimals. Converts between hourly and daily traffic."}
+      ADD_Expantion_flag: {type: INTEGER, nullable: true, role: flag, description: "Engine expansion flag. Set for an original location receiving a layer or a newly created child. An existing child can receive a layer with this flag unset."}
+      ADD_L1800: {type: INTEGER, nullable: true, role: flag, description: "LTE 1800 added at this location in this year."}
+      ADD_L2600: {type: INTEGER, nullable: true, role: flag, description: "LTE 2600 added at this location in this year."}
+      ADD_L2100: {type: INTEGER, nullable: true, role: flag, description: "LTE 2100 added at this location in this year."}
+      ADD_L2300: {type: INTEGER, nullable: true, role: flag, description: "LTE 2300 added at this location in this year."}
+      ADD_L900: {type: INTEGER, nullable: true, role: flag, description: "LTE 900 added at this location in this year."}
+      ADD_N3500: {type: INTEGER, nullable: true, role: flag, description: "NR 3500 added at this location in this year."}
+      Total_Current_Hourly_Capacity: {type: REAL, nullable: true, role: measure, unit: GB_per_hour, description: "Modeled hourly capacity present before the year's additions."}
+      CAP_CUR_L1800: {type: REAL, nullable: true, role: measure, unit: GB_per_hour, description: "Existing LTE 1800 hourly capacity across the location's sectors."}
+      CAP_CUR_L2600: {type: REAL, nullable: true, role: measure, unit: GB_per_hour, description: "Existing LTE 2600 hourly capacity across the location's sectors."}
+      CAP_CUR_L2100: {type: REAL, nullable: true, role: measure, unit: GB_per_hour, description: "Existing LTE 2100 hourly capacity across the location's sectors."}
+      CAP_CUR_L2300: {type: REAL, nullable: true, role: measure, unit: GB_per_hour, description: "Existing LTE 2300 hourly capacity across the location's sectors."}
+      CAP_CUR_L900: {type: REAL, nullable: true, role: measure, unit: GB_per_hour, description: "Existing LTE 900 hourly capacity across the location's sectors."}
+      CAP_CUR_N3500: {type: REAL, nullable: true, role: measure, unit: GB_per_hour, description: "Existing NR 3500 hourly capacity across the location's sectors."}
+      CAP_ADD_L1800: {type: REAL, nullable: true, role: measure, unit: GB_per_hour, description: "Hourly capacity added through LTE 1800 in this year."}
+      CAP_ADD_L2600: {type: REAL, nullable: true, role: measure, unit: GB_per_hour, description: "Hourly capacity added through LTE 2600 in this year."}
+      CAP_ADD_L2100: {type: REAL, nullable: true, role: measure, unit: GB_per_hour, description: "Hourly capacity added through LTE 2100 in this year."}
+      CAP_ADD_L2300: {type: REAL, nullable: true, role: measure, unit: GB_per_hour, description: "Hourly capacity added through LTE 2300 in this year."}
+      CAP_ADD_L900: {type: REAL, nullable: true, role: measure, unit: GB_per_hour, description: "Hourly capacity added through LTE 900 in this year."}
+      CAP_ADD_N3500: {type: REAL, nullable: true, role: measure, unit: GB_per_hour, description: "Hourly capacity added through NR 3500 in this year."}
+      D_XXXX_GB: {type: REAL, nullable: true, role: measure, unit: GB_per_day, description: "Modeled daily demand after growth and redistribution among original and child locations."}
+      EBR_Layer: {type: INTEGER, nullable: true, role: code, description: "Deferred layer code. 0 means no EBR event, 1–6 identify radio buckets, and 12 identifies a deferred new location."}
+      ebr_unserved_vol_D_GB: {type: REAL, nullable: true, role: measure, unit: GB_per_day, description: "Daily demand the EBR decision leaves unserved."}
+      SumDailyVolumeGB: {type: REAL, nullable: true, role: measure, unit: GB_per_day, description: "Input daily volume on 1404 baseline rows. For modeled rows, starting daily volume initialized from the input to that step. A newly created child can have zero starting volume."}
+      cur_capex: {type: REAL, nullable: true, role: measure, unit: USD, description: "Configured value of existing layers, scaled by sector count divided by three. Repeats as an inventory snapshot across years."}
+      add_capex_dollar: {type: REAL, nullable: true, role: measure, unit: USD, description: "Base equipment cost for all layers added on the row, scaled by sector count divided by three."}
+      add_capex_lcl: {type: REAL, nullable: true, role: measure, unit: toman, description: "Base local service cost for added layers from Price_lcl, scaled by sector count divided by three. Civil work has its own field."}
+      nthChild: {type: INTEGER, nullable: true, role: dimension, description: "Location sequence under SiteCode. Zero represents the original location and positive values represent modeled child locations."}
+      Has_Child: {type: INTEGER, nullable: true, role: flag, description: "This location has a modeled child by this step. A child can itself have a child."}
+      Site_ID: {type: INTEGER, nullable: true, role: attribute, description: "Engine location identifier. Baseline rows use default zero in the inspected database. Scope modeled IDs to a scenario and its saved plan."}
+      is_new: {type: INTEGER, nullable: true, role: flag, description: "This modeled child location is created in this year. Later rows for the same child clear the flag."}
+      AcquiredVolumeGB: {type: REAL, nullable: true, role: measure, unit: GB_per_day, description: "Additional daily volume routed to a child from its parent during growth balancing."}
+      CapacityFinal: {type: REAL, nullable: true, role: measure, unit: GB_per_hour, description: "Modeled hourly capacity after the year's additions."}
+      CivilWorkPrice: {type: REAL, nullable: true, role: measure, unit: toman, description: "Base civil work cost assigned to a newly created child location."}
+      NewLoc_unserved_vol_D_GB: {type: REAL, nullable: true, role: measure, unit: GB_per_day, description: "Daily residual demand when a new location falls outside the development scope or has no applicable rule."}
+      EBR_Capacity: {type: REAL, nullable: true, role: measure, unit: GB_per_hour, description: "Potential hourly capacity of the deferred layer or new-location rule, scaled by sector count."}
+      EBR_Saving_capex_Layers: {type: REAL, nullable: true, role: measure, unit: USD, description: "Estimated base equipment cost avoided by the EBR decision."}
+      EBR_Saving_capex_Civil: {type: REAL, nullable: true, role: measure, unit: toman, description: "Estimated base civil work cost avoided for an EBR-deferred new location."}
+      ADD_L1800_capex: {type: REAL, nullable: true, role: measure, unit: USD, description: "Base equipment cost of the LTE 1800 addition."}
+      ADD_L2600_capex: {type: REAL, nullable: true, role: measure, unit: USD, description: "Base equipment cost of the LTE 2600 addition."}
+      ADD_L2100_capex: {type: REAL, nullable: true, role: measure, unit: USD, description: "Base equipment cost of the LTE 2100 addition."}
+      ADD_L2300_capex: {type: REAL, nullable: true, role: measure, unit: USD, description: "Base equipment cost of the LTE 2300 addition."}
+      ADD_L900_capex: {type: REAL, nullable: true, role: measure, unit: USD, description: "Base equipment cost of the LTE 900 addition."}
+      ADD_N3500_capex: {type: REAL, nullable: true, role: measure, unit: USD, description: "Base equipment cost of the NR 3500 addition."}
+column_conventions:
+  flags: {true_value: 1, false_value: 0, null_meaning: unknown_at_sql_boundary}
+  sqlite_types: Declared SQLite types describe affinity. Use the operating database to check unexpected storage types.
+  baseline: The baseline writer supplies scenario, site code, vendor, year and daily volume. Other values can be object defaults.
+scenario_json:
+  source: Scenarios.Content
+  format: JSON object
+  paths:
+    "$.Name": {type: string, description: "Name embedded in the payload. Use Scenarios.Name for identity and joins."}
+    "$.Batch": {type: string, optional: true, description: "Batch value in the serialized scenario settings."}
+    "$.Grth1": {type: number, unit: percent, description: "Saved growth input for slot 1."}
+    "$.Grth2": {type: number, unit: percent, description: "Saved growth input for slot 2."}
+    "$.Grth3": {type: number, unit: percent, description: "Saved growth input for slot 3."}
+    "$.Grth4": {type: number, unit: percent, description: "Saved growth input for slot 4."}
+    "$.Grth5": {type: number, unit: percent, description: "Saved growth input for slot 5."}
+    "$.DollarGrowthPercentByYear": {type: array, items: number, unit: percent, optional: true, description: "Five annual exchange-rate growth inputs for 1406–1410. Current app uses 45% each year when the array is absent."}
+    "$.TrafficModel": {type: object, optional: true, description: "Legacy financing traffic model with five July–June input periods and 64 forecast months from 1405/04 through 1410/07."}
+    "$.ExpansionTrafficModel": {type: object, optional: true, description: "Calendar-aligned traffic model for the baseline adjustment and five expansion years, with 69 forecast months from 1405/04 through 1410/12."}
+    "$.VendorSettings": {type: object, optional: true, description: "Vendor-keyed settings using nokia, huawei and ericsson. Older payloads can store shared settings at the root."}
+  traffic_model_fields:
+    Inputs.InflationPercentByYear: {type: array, items: number, unit: percent}
+    Inputs.AtpuGrowthPercentByYear: {type: array, items: number, unit: percent}
+    Inputs.SubscriberGrowthPercentByYear: {type: array, items: number, unit: percent}
+    Inputs.TariffIncreasePercentByMonth: {type: object, key: persian_yyyymm, value: number, unit: percent}
+    "MonthlyForecast[].HorizonMonthNumber": {type: integer, description: "One-based position in the forecast."}
+    "MonthlyForecast[].MonthKey": {type: integer, unit: persian_yyyymm}
+    "MonthlyForecast[].NoNewPriceTrafficPb": {type: number, unit: PB_per_month}
+    "MonthlyForecast[].ChallengerTrafficPb": {type: number, unit: PB_per_month}
+    "MonthlyForecast[].ChallengerVsSimpleRate": {type: number, unit: fraction, description: "Challenger traffic divided by the simple price-response model's traffic minus 1. Multiply by 100 for percent. The simple model's traffic is distinct from NoNewPriceTrafficPb."}
+  vendor_settings_fields:
+    BH_MIN: {type: number, unit: effective_hours}
+    BH_MAX: {type: number, unit: effective_hours}
+    PRB_UTILIZATION_4G: {type: number, unit: percent}
+    PRB_UTILIZATION_5G: {type: number, unit: percent}
+    EBRNewLoc: {type: number, unit: percent}
+    DevelopNewlocEscope: {type: integer, unit: city_type_bitmask}
+    TechLayerProfiles: {type: object, description: "Bucket-keyed settings. See ontology.yaml for bucket codes."}
+    "TechLayerProfiles.<bucket>.Priority": {type: integer, description: "Smaller priorities are evaluated first. The app migrates saved zero values."}
+    "TechLayerProfiles.<bucket>.BW": {type: number, unit: MHz}
+    "TechLayerProfiles.<bucket>.EBR": {type: number, unit: percent}
+    "TechLayerProfiles.<bucket>.SE": {type: number, unit: bits_per_second_per_Hz}
+    "TechLayerProfiles.<bucket>.DL_Ratio": {type: number, unit: percent}
+    "TechLayerProfiles.<bucket>.DevelopEscope": {type: integer, unit: city_type_bitmask}
+sources:
+  - bin/Debug/MyDatabase.db
+  - Repository/Scenario_Repository.cs
+  - Repository/SiteResult_Repository.cs
+  - Model/SiteResult.cs
+  - Model/Scenario.cs
+  - Model/Enums.cs
+  - Scenario_Calculator.cs
+  - Site_Helper.cs
+  - Scenario_Manager.cs
+  - Rev_Engine.cs
+  - ../Traffic_Forecasting/TrafficForecastModelData.cs
+  - ../Traffic_Forecasting/SiteExpansionTrafficForecast.cs
+  - ../Traffic_Forecasting/TrafficPriceElasticityForecastModel_v4_5.cs

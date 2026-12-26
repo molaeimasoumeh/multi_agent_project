@@ -1,0 +1,107 @@
+document: business_glossary
+version: "1.0.0"
+terms:
+  scenario:
+    label: Scenario
+    aliases: [plan, planning scenario, سناریو]
+    definition: A named set of planning assumptions associated with its latest persisted calculation. Saving an editor file and running a plan are distinct actions.
+  execution_time:
+    label: Scenario execution time
+    aliases: [last run, latest execution, زمان اجرا]
+    definition: The recorded UTC time of the scenario's latest persisted execution.
+  recorded_batch:
+    label: Recorded batch
+    aliases: [batch label]
+    definition: The optional batch label in the scenario record. A later execution can update the scenario JSON while retaining the original batch column.
+  baseline:
+    label: Input baseline
+    aliases: [source daily traffic, ترافیک پایه]
+    definition: Imported site daily traffic stored under the 1404 result marker. The calendar expansion forecast also has a 1405 adjustment period, which serves a separate modeling purpose.
+  expansion_year:
+    label: Expansion year
+    aliases: [planning year, سال توسعه]
+    definition: Persian calendar year of a saved plan step. Current expansion years run from 1406 through 1410. An older plan can start in 1405.
+  site_code:
+    label: Site code
+    aliases: [original site code, کد سایت]
+    definition: The original site's operational code. Modeled descendants inherit this code.
+  modeled_location:
+    label: Modeled location
+    aliases: [location, logical site, موقعیت]
+    definition: An original site or one of its modeled child locations, identified by site code and child sequence within the saved plan.
+  child_location:
+    label: Child location
+    aliases: [child site, موقعیت فرزند]
+    definition: An additional modeled location associated with an original site code. It appears in its creation year and can appear in later years.
+  new_location:
+    label: New location
+    aliases: [new site built, ایجاد سایت جدید]
+    definition: A child created during the requested expansion year. A location that was created in a prior year counts as an existing child in the current year.
+  vendor:
+    label: Equipment vendor
+    aliases: [supplier, وندور]
+    definition: Nokia, Huawei or Ericsson as assigned to the modeled location.
+  radio_layer:
+    label: Radio layer
+    aliases: [band, frequency layer, لایه فرکانسی]
+    definition: One of six distinct LTE or NR band buckets. Counts of layer additions represent location-by-layer events and can exceed location counts.
+  expansion_flag:
+    label: Engine expansion flag
+    aliases: [flagged expansion]
+    definition: Engine marker for a layer addition at an original site or the creation of a new child. The band addition flags cover layer additions at existing children as well.
+  planned_daily_demand:
+    label: Planned daily demand
+    aliases: [projected daily traffic, تقاضای روزانه]
+    definition: Daily traffic allocated to each modeled location after applying growth and redistributing demand to children. Values are in GB per day.
+  starting_daily_volume:
+    label: Starting daily volume
+    aliases: [input daily traffic, حجم روزانه ورودی]
+    definition: Daily volume supplied to a planning step. The 1404 rows record the imported baseline daily volume in the same field.
+  busy_hour_ratio:
+    label: Effective busy-hour conversion factor
+    aliases: [BH daily ratio, effective hours]
+    definition: Clamped daily-to-busy-hour volume ratio used to convert between hourly and daily volumes in the capacity model.
+  hourly_capacity:
+    label: Hourly capacity
+    aliases: [capacity, ظرفیت ساعتی]
+    definition: Modeled capacity in GB per hour. Specify whether the user wants capacity before additions, incremental additions or capacity after additions.
+  equipment_capex:
+    label: Base equipment CAPEX
+    aliases: [radio equipment investment, CAPEX تجهیزات]
+    definition: Configured USD cost for layers added in the plan, adjusted for sector count. The comparison screen applies its own timing and exchange-rate assumptions.
+  local_service_capex:
+    label: Base local service CAPEX
+    aliases: [base local layer cost, هزینه خدمات]
+    definition: Configured toman cost for services associated with added layers. Civil work is recorded separately.
+  civil_work_capex:
+    label: Base civil work cost
+    aliases: [civil cost, هزینه عمرانی]
+    definition: Configured toman cost assigned when a modeled child location is created.
+  ebr_deferral:
+    label: EBR deferral
+    aliases: [EBR, EBR event]
+    definition: Model decision to defer the next eligible layer or new location when remaining busy-hour demand falls within its configured EBR threshold.
+  unserved_daily_demand:
+    label: Unserved daily demand
+    aliases: [unserved traffic, تقاضای پوشش‌داده‌نشده]
+    definition: Daily demand that remains unserved due to either EBR deferral or the absence of an eligible new-location rule. The model records each cause separately.
+  expansion_traffic_forecast:
+    label: Expansion traffic forecast
+    aliases: [calendar traffic forecast, پیش‌بینی ترافیک توسعه]
+    definition: Scenario-level monthly traffic projection in PB used to derive the 1405 baseline adjustment and 1406–1410 annual growth rates.
+  legacy_traffic_forecast:
+    label: Legacy financing traffic forecast
+    aliases: [July–June forecast]
+    definition: Saved 64-month financing forecast with July–June input periods. It can supply legacy inputs for migration to the calendar expansion model.
+  tariff_increase:
+    label: Tariff increase
+    aliases: [tariff event, price change, افزایش تعرفه]
+    definition: Saved scenario input changing the tariff by a percentage in a Persian year and month.
+  annual_dollar_growth:
+    label: Annual dollar growth
+    aliases: [FX growth, رشد سالانه دلار]
+    definition: Annual percentage assumption for growth of the toman-per-USD rate in the comparison calculation.
+  comparison_financials:
+    label: Comparison financials
+    aliases: [revenue, payback, break-even, درآمد, نقطه سربه‌سر]
+    definition: Revenue, adjusted CAPEX and payback produced by the comparison calculation using timing, tariff, currency and filters. These outputs are outside the two-table MCP release.

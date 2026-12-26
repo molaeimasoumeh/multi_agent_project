@@ -1,16 +1,31 @@
+
+import re
+
 from mcp_server.db_connection import get_connection
 
 import sqlglot
 from sqlglot import exp
 
+from agent.knowledge.catalog_loader import load_knowledge_base
 
-# Keep the allowlist restrictive until the runtime database is verified.
+
+# Only these tables can be queried by the Network Agent.
 ALLOWED_TABLES = {
-    "Results"
+    "Results",
+    "Scenarios"
 }
 
 DEFAULT_PAGE_SIZE = 100
 MAX_PAGE_SIZE = 1000
+
+
+def get_data_dictionary():
+
+    knowledge = load_knowledge_base()
+
+    data_dictionary = knowledge.get("data_dictionary")
+
+    return data_dictionary.get("tables", {})
 
 
 def get_database_schema():
@@ -56,7 +71,6 @@ def get_table_columns(table_name: str):
                 f"Table or view not found: {table_name}"
             )
 
-        # Escape the identifier before using it in PRAGMA.
         safe_table_name = table_name.replace("'", "''")
         query = f"PRAGMA table_info('{safe_table_name}')"
 
@@ -75,18 +89,43 @@ def get_table_schema(table_name: str):
             f"Access to this table is not allowed: {table_name}"
         )
 
-    columns = get_table_columns(table_name)
+    dictionary = get_data_dictionary()
+
+    if table_name not in dictionary:
+        raise ValueError(
+            f"Table definition not found in data dictionary: {table_name}"
+        )
+
+    table_definition = dictionary[table_name]
+    column_definitions = table_definition.get("columns", {})
+
+    runtime_columns = get_table_columns(table_name)
+
+    columns = []
+
+    for column in runtime_columns:
+
+        column_name = column["name"]
+        definition = column_definitions.get(column_name, {})
+
+        columns.append({
+            "name": column_name,
+            "type": column["type"],
+            "primary_key": bool(column["pk"]),
+            "nullable": definition.get("nullable"),
+            "role": definition.get("role"),
+            "unit": definition.get("unit"),
+            "description": definition.get(
+                "description",
+                "No description is available in the data dictionary."
+            )
+        })
 
     return {
         "table": table_name,
-        "columns": [
-            {
-                "name": column["name"],
-                "type": column["type"],
-                "primary_key": bool(column["pk"])
-            }
-            for column in columns
-        ]
+        "grain": table_definition.get("grain"),
+        "primary_key": table_definition.get("primary_key", []),
+        "columns": columns
     }
 
 
@@ -99,6 +138,8 @@ def get_allowed_database_schema():
         table_info = get_table_schema(table_name)
 
         schema[table_name] = {
+            "grain": table_info["grain"],
+            "primary_key": table_info["primary_key"],
             "columns": table_info["columns"]
         }
 
@@ -118,7 +159,6 @@ def get_query_tables(statement):
 
     for table in all_tables:
 
-        # Reject database-qualified or catalog-qualified table references.
         if table.db or table.catalog:
             raise ValueError(
                 "Database-qualified table references are not allowed."
@@ -129,7 +169,10 @@ def get_query_tables(statement):
     return table_names - cte_names
 
 
-def validate_sql(query: str):
+def validate_sql(
+    query: str,
+    allow_limit: bool = False
+):
 
     if not query or not query.strip():
         raise ValueError("SQL query cannot be empty.")
@@ -157,10 +200,14 @@ def validate_sql(query: str):
             "Only SELECT queries are allowed."
         )
 
-    # Pagination is managed by this tool, not by the model.
-    if statement.find(exp.Limit) or statement.find(exp.Offset):
+    if statement.find(exp.Offset):
         raise ValueError(
-            "Do not use LIMIT or OFFSET. "
+            "OFFSET is not allowed."
+        )
+
+    if not allow_limit and statement.find(exp.Limit):
+        raise ValueError(
+            "Do not use LIMIT. "
             "The database tool manages pagination automatically."
         )
 
@@ -177,10 +224,9 @@ def validate_sql(query: str):
     return statement
 
 
-def execute_readonly_query(
-    query: str,
-    offset: int = 0,
-    page_size: int = DEFAULT_PAGE_SIZE
+def validate_pagination(
+    offset: int,
+    page_size: int
 ):
 
     if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
@@ -197,6 +243,15 @@ def execute_readonly_query(
             f"Page size must be between 1 and {MAX_PAGE_SIZE}."
         )
 
+
+def execute_readonly_query(
+    query: str,
+    offset: int = 0,
+    page_size: int = DEFAULT_PAGE_SIZE
+):
+
+    validate_pagination(offset, page_size)
+
     statement = validate_sql(query)
 
     safe_query = statement.sql(dialect="sqlite")
@@ -208,6 +263,8 @@ def execute_readonly_query(
     connection = get_connection()
 
     try:
+
+        connection.execute("PRAGMA query_only = ON")
 
         cursor = connection.execute(
             paginated_query,
@@ -240,6 +297,85 @@ def execute_readonly_query(
                 else "This is the last page. "
                      "No additional rows are available."
             )
+        }
+
+    finally:
+        connection.close()
+
+
+def execute_verified_query(
+    query: str,
+    parameters: dict
+):
+
+    if not isinstance(parameters, dict):
+        raise ValueError(
+            "Query parameters must be provided as a dictionary."
+        )
+
+    statement = validate_sql(
+        query,
+        allow_limit=True
+    )
+
+    # Extract named SQLite parameters such as :scenario and :year.
+    required_parameters = set(
+        re.findall(
+            r"(?<!:):([A-Za-z_][A-Za-z0-9_]*)",
+            query
+        )
+    )
+
+    supplied_parameters = set(parameters.keys())
+
+    missing = required_parameters - supplied_parameters
+    unexpected = supplied_parameters - required_parameters
+
+    if missing:
+        raise ValueError(
+            f"Missing SQL parameters: {sorted(missing)}"
+        )
+
+    if unexpected:
+        raise ValueError(
+            f"Unexpected SQL parameters: {sorted(unexpected)}"
+        )
+
+    # A verified query must use a bound parameter for its LIMIT.
+    if statement.find(exp.Limit):
+        limit_parameter = re.search(
+            r"\bLIMIT\s+:(\w+)",
+            query,
+            re.IGNORECASE
+        )
+
+        if not limit_parameter:
+            raise ValueError(
+                "LIMIT in a verified query must use a named parameter."
+            )
+
+        if limit_parameter.group(1) not in parameters:
+            raise ValueError(
+                "The LIMIT parameter was not supplied."
+            )
+
+    connection = get_connection()
+
+    try:
+
+        connection.execute("PRAGMA query_only = ON")
+
+        cursor = connection.execute(
+            query,
+            parameters
+        )
+
+        rows = cursor.fetchall()
+
+        return {
+            "rows": [dict(row) for row in rows],
+            "returned_rows": len(rows),
+            "message": "Verified query executed successfully."
         }
 
     finally:

@@ -162,10 +162,10 @@ st.markdown(
     unsafe_allow_html=True
 )
 
-st.markdown(
-    '<div class="sub-title">دستیار هوشمند داده‌های شبکه مخابراتی</div>',
-    unsafe_allow_html=True
-)
+# st.markdown(
+#     '<div class="sub-title">دستیار هوشمند داده‌های شبکه مخابراتی</div>',
+#     unsafe_allow_html=True
+# )
 
 
 # --------------------------------------------------
@@ -218,9 +218,9 @@ with st.sidebar:
 
     st.divider()
 
-    st.caption("Model: qwen3.5:4b")
-    st.caption("LLM: Ollama")
-    st.caption("Database: Read-only")
+    # st.caption("Model: qwen3.5:4b")
+    # st.caption("LLM: Ollama")
+    # st.caption("Database: Read-only")
 
 
 # --------------------------------------------------
@@ -237,10 +237,12 @@ if st.session_state.agent_service is None:
         )
 
     else:
-        st.info(
-            "برای شروع مکالمه، ابتدا از پنل کناری "
-            "روی Connect Agent کلیک کن."
-        )
+        # st.info(
+        #     "برای شروع مکالمه، ابتدا از پنل کناری "
+        #     "روی Connect Agent کلیک کن."
+        # )
+
+        st.info("Click the \"Connect Agent\" button in the sidebar to start a conversation.")
 
 
 # --------------------------------------------------
@@ -261,7 +263,7 @@ for message in st.session_state.messages:
 if st.session_state.agent_service is not None:
 
     user_input = st.chat_input(
-        "سؤال خود را درباره داده‌های شبکه بپرسید..."
+        "سؤال خود را بپرسید..."
     )
 
     if user_input:

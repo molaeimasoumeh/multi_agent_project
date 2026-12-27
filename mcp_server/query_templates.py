@@ -151,12 +151,7 @@ class QueryTemplateManager:
 
         return validated
 
-    def prepare_query(
-        self,
-        query_id: str,
-        parameters: dict[str, Any]
-    ) -> dict[str, Any]:
-
+    def prepare_query(self, query_id: str, parameters: dict[str, Any]) -> dict[str, Any]:
         template = self.get_template(query_id)
 
         validated_parameters = self.validate_parameters(
@@ -171,3 +166,24 @@ class QueryTemplateManager:
             "sql": template["sql"],
             "parameters": validated_parameters
         }
+
+
+    def list_query_details(self) -> list[dict[str, Any]]:
+        """
+        Return metadata of all verified queries without exposing SQL.
+        """
+
+        query_details = []
+
+        for query_id in self.list_queries():
+
+            template = self.get_template(query_id)
+
+            query_details.append({
+                "query_id": query_id,
+                "question": template["question"],
+                "returns": template["returns"],
+                "parameters": template["parameters"]
+            })
+
+        return query_details

@@ -1,4 +1,3 @@
-
 import asyncio
 import json
 import time
@@ -21,7 +20,6 @@ class AgentRunner:
         self.mcp_client = mcp_client
         self.tools = []
         self.max_iterations = max_iterations
-        self.database_schema = ""
         self.messages = []
 
     def _trim_history(self):
@@ -126,22 +124,8 @@ class AgentRunner:
         await self.mcp_client.connect()
 
         try:
-            resource_uri = "network://database/schema"
-
-            resource = await self.mcp_client.read_resource(
-                resource_uri
-            )
-
-            self.database_schema = "\n".join(
-                item.text
-                for item in resource.contents
-                if hasattr(item, "text")
-            )
-
             self.messages = [
-                self.agent.build_system_message(
-                    self.database_schema
-                )
+                self.agent.build_system_message()
             ]
 
             mcp_tools = await self.mcp_client.list_tools()

@@ -6,7 +6,7 @@ import httpx
 
 class OllamaClient:
 
-    NUM_CTX = 8192
+    NUM_CTX = 16384
     NUM_PREDICT = 1024
 
     def __init__(

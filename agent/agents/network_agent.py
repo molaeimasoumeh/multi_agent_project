@@ -1,4 +1,3 @@
-
 from agent.core.prompts import NETWORK_AGENT_SYSTEM_PROMPT
 from agent.core.llm_client import OllamaClient
 
@@ -9,15 +8,15 @@ class NetworkAgent:
         self.llm_client = llm_client
         self.system_prompt = NETWORK_AGENT_SYSTEM_PROMPT
 
-    def build_system_message(self, database_schema: str) -> dict:
+    def build_system_message(self) -> dict:
+        """
+        Build the initial system message without injecting
+        the complete database schema.
+        """
 
         return {
             "role": "system",
-            "content": (
-                f"{self.system_prompt}\n\n"
-                "Database Schema and Data Dictionary:\n"
-                f"{database_schema}"
-            )
+            "content": self.system_prompt
         }
 
     def interpret_response(self, formatted_response: dict):

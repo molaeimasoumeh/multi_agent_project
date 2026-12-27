@@ -303,10 +303,7 @@ def execute_readonly_query(
         connection.close()
 
 
-def execute_verified_query(
-    query: str,
-    parameters: dict
-):
+def execute_verified_query(query: str, parameters: dict):
 
     if not isinstance(parameters, dict):
         raise ValueError(

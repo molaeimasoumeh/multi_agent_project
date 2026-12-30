@@ -1,20 +1,51 @@
+
 document: verified_queries
 version: "1.0.0"
 dialect: sqlite
 parameter_style: named_colon
+
 parameter_definitions:
-  scenario: {type: string, description: "Exact nonblank Scenarios.Name."}
-  scenario_a: {type: string, description: "Exact reference scenario name."}
-  scenario_b: {type: string, description: "Exact comparison scenario name, distinct from scenario_a."}
-  year: {type: integer, minimum: 1405, maximum: 1410, description: "Explicit stored Persian expansion year. List coverage first."}
-  site_code: {type: string, description: "Exact nonblank Results.SiteCode."}
-  model_type: {type: string, enum: [expansion, legacy_financing]}
-  limit: {type: integer, minimum: 1, maximum: 500, default: 100}
+  scenario:
+    type: string
+    description: "Exact nonblank Scenarios.Name."
+  scenario_a:
+    type: string
+    description: "Exact reference scenario name."
+  scenario_b:
+    type: string
+    description: "Exact comparison scenario name, distinct from scenario_a."
+  year:
+    type: integer
+    minimum: 1405
+    maximum: 1410
+    description: "Explicit stored Persian expansion year. Check scenario_year_coverage before querying."
+  site_code:
+    type: string
+    description: "Exact nonblank Results.SiteCode."
+  model_type:
+    type: string
+    enum: [expansion, legacy_financing]
+  limit:
+    type: integer
+    minimum: 1
+    maximum: 500
+    default: 100
+
 examples:
-  scenario_year_coverage: {scenario: LOW_Q}
-  year_vendor_summary: {scenario: LOW_Q, year: 1410}
-  compare_scenarios_by_year: {scenario_a: LOW_Q, scenario_b: C, year: 1410}
-  tariff_schedule: {scenario: LOW_Q, model_type: expansion, limit: 100}
+  scenario_year_coverage:
+    scenario: LOW_Q
+  year_vendor_summary:
+    scenario: LOW_Q
+    year: 1410
+  compare_scenarios_by_year:
+    scenario_a: LOW_Q
+    scenario_b: C
+    year: 1410
+  tariff_schedule:
+    scenario: LOW_Q
+    model_type: expansion
+    limit: 100
+
 verification:
   checked_on: "2026-12-26"
   sqlite_version: "3.50.4"
@@ -40,23 +71,25 @@ verification:
       - The EBR template matched 2646 raw events for a sampled 1405 scenario and decoded the new-location sentinel.
       - Queries handled absent forecast objects.
   evidence_scope: Observations reflect these local snapshots. Resolve current scenario names and year coverage when using the queries on a different database.
+
 queries:
+
   list_scenarios:
-    question: Which saved scenarios are available, and when did they last run?
+    question: What saved scenario names are available in the database?
     parameters: [limit]
-    returns: One row per usable scenario name, newest known executions first.
+    returns: One row per unique nonblank scenario name.
     sql: |
-      SELECT s.Name AS scenario_name, s.Batch AS recorded_batch,
-             s.ExecutedTime AS executed_time_utc
+      SELECT DISTINCT trim(s.Name) AS scenario_name
       FROM Scenarios AS s
-      WHERE s.Name IS NOT NULL AND trim(s.Name) <> ''
-      ORDER BY s.ExecutedTime IS NULL, s.ExecutedTime DESC, s.Name
+      WHERE s.Name IS NOT NULL
+        AND trim(s.Name) <> ''
+      ORDER BY scenario_name
       LIMIT :limit
 
   scenario_year_coverage:
     question: Which years and result row types are present for this scenario?
     parameters: [scenario]
-    returns: "One row per stored year. A known scenario without results has NULL year and a zero row count. An unknown scenario returns no rows."
+    returns: "One row per stored year. A known scenario without results has NULL year and a zero row count. An unknown scenario returns no rows. The site_code_count is NULL when no result rows exist."
     sql: |
       WITH coverage AS (
         SELECT r.Scenario, r.Year, COUNT(*) AS result_row_count,
@@ -65,13 +98,14 @@ queries:
         WHERE r.Scenario = :scenario
         GROUP BY r.Scenario, r.Year
       )
-      SELECT s.Name AS scenario_name, s.ExecutedTime AS executed_time_utc,
+      SELECT s.Name AS scenario_name,
              c.Year AS year,
              CASE WHEN c.Year IS NULL THEN 'no_results'
                   WHEN c.Year = 1404 THEN 'input_baseline'
                   WHEN c.Year BETWEEN 1405 AND 1410 THEN 'expansion'
                   ELSE 'other_stored_year' END AS row_type,
-             COALESCE(c.result_row_count, 0) AS result_row_count, c.site_code_count
+             COALESCE(c.result_row_count, 0) AS result_row_count,
+             c.site_code_count
       FROM Scenarios AS s
       LEFT JOIN coverage AS c ON c.Scenario = s.Name
       WHERE s.Name = :scenario
@@ -80,7 +114,7 @@ queries:
   baseline_traffic_by_vendor:
     question: What source daily traffic is stored at the 1404 baseline by vendor?
     parameters: [scenario]
-    returns: One row per normalized vendor with a baseline row in the selected scenario.
+    returns: "One row per normalized vendor with a baseline row in the selected scenario. Counts distinguish distinct sites, non-NULL traffic values, and total result rows."
     sql: |
       WITH base AS (
         SELECT r.Scenario, r.SiteCode, r.SumDailyVolumeGB,
@@ -105,7 +139,7 @@ queries:
   year_vendor_summary:
     question: What expansion, demand, capacity and base costs were modeled by vendor in the selected year?
     parameters: [scenario, year]
-    returns: "One row per normalized vendor present. Use result_row_count as the modeled location count after checking grain uniqueness."
+    returns: "One row per normalized vendor present. result_row_count counts result records, while site_code_count counts distinct sites. Value counts indicate how many records contain non-NULL values."
     sql: |
       WITH plan AS (
         SELECT r.*,
@@ -147,7 +181,7 @@ queries:
   site_plan_history:
     question: What happened at this original site and its child locations over the saved expansion years?
     parameters: [scenario, site_code, limit]
-    returns: "One row per modeled location and year, sorted chronologically. Vendor is returned as its raw stored value."
+    returns: "One row per matching modeled location and year, sorted chronologically. Vendor is returned as its raw stored value. Results may be limited by the requested limit."
     sql: |
       SELECT r.Scenario AS scenario_name, r.SiteCode AS site_code, r.Year AS year,
              r.nthChild AS child_sequence, r.Site_ID AS site_id, r.Vendor AS vendor_raw,
@@ -172,7 +206,7 @@ queries:
   added_layers_by_band:
     question: How many layers were added by vendor and frequency band, with capacity and equipment cost?
     parameters: [scenario, year]
-    returns: One row per vendor and band with a confirmed addition in the selected year.
+    returns: "One row per vendor and band with a confirmed addition in the selected year. added_layer_count counts matching result records, not necessarily distinct sites."
     sql: |
       WITH bands(layer) AS (
         VALUES ('L2600'), ('L1800'), ('L2100'), ('L900'), ('L2300'), ('N3500')
@@ -216,7 +250,7 @@ queries:
   compare_scenarios_by_year:
     question: How do two stored plans compare for the same Persian year?
     parameters: [scenario_a, scenario_b, year]
-    returns: "One row with A and B coverage, each total, and B-minus-A deltas. A zero row count denotes missing year coverage. A value count below its result row count identifies a partial aggregate."
+    returns: "One row with A and B coverage, each total, and B-minus-A deltas. A zero row count denotes missing year coverage. A value count below its result row count identifies a partial aggregate. The two scenario names must be different."
     sql: |
       WITH totals AS (
         SELECT r.Scenario, COUNT(*) AS result_row_count,
@@ -293,14 +327,13 @@ queries:
     returns: "One scenario row with model-presence flags, saved growth slots and the saved annual USD-rate-growth array as JSON text."
     sql: |
       WITH cfg AS (
-        SELECT s.Name, s.ExecutedTime,
+        SELECT s.Name,
                CASE WHEN json_valid(s.Content) THEN s.Content END AS content_json
         FROM Scenarios AS s
         WHERE s.Name = :scenario
       )
-      SELECT Name AS scenario_name, ExecutedTime AS executed_time_utc,
+      SELECT Name AS scenario_name,
              COALESCE(json_type(content_json) = 'object', 0) AS has_json_object,
-             json_extract(content_json, '$.Batch') AS payload_batch,
              json_extract(content_json, '$.Grth1') AS saved_growth_slot_1_pct,
              json_extract(content_json, '$.Grth2') AS saved_growth_slot_2_pct,
              json_extract(content_json, '$.Grth3') AS saved_growth_slot_3_pct,
@@ -315,7 +348,7 @@ queries:
   tariff_schedule:
     question: In which Persian months does this saved model increase tariffs?
     parameters: [scenario, model_type, limit]
-    returns: "One row per stored tariff event. Check scenario_assumptions to distinguish an absent forecast model from an empty tariff schedule."
+    returns: "One row per stored month with a positive numeric tariff increase. An empty result can mean that the selected model or tariff schedule is absent, or that no positive tariff increases are stored."
     sql: |
       WITH cfg AS (
         SELECT s.Name,
@@ -333,6 +366,7 @@ queries:
       JOIN json_each(c.content_json, c.event_path) AS e
       WHERE json_type(c.content_json, c.event_path) = 'object'
         AND e.type IN ('integer', 'real')
+        AND CAST(e.value AS REAL) > 0
         AND e.key GLOB '[0-9][0-9][0-9][0-9][0-9][0-9]'
         AND CAST(e.key AS INTEGER) % 100 BETWEEN 1 AND 12
       ORDER BY month_key
@@ -370,7 +404,7 @@ queries:
   stored_expansion_growth:
     question: What baseline adjustment and annual growth rates are implied by the saved expansion forecast?
     parameters: [scenario]
-    returns: "One row for the 1405 adjustment and for each 1406–1410 year end, when a forecast exists. A missing or invalid endpoint leaves growth_percent NULL."
+    returns: "One row for the 1405 baseline adjustment period and for each 1406–1410 year-end period, when a forecast exists. A missing or invalid endpoint leaves growth_percent NULL. The 1405 period covers the stored May-to-December interval."
     sql: |
       WITH periods(period_year, start_month_key, end_month_key) AS (
         VALUES (1405, 140505, 140512), (1406, 140512, 140612),
@@ -410,7 +444,7 @@ queries:
   data_quality_checks:
     question: Are there integrity issues to account for in the two-table release?
     parameters: []
-    returns: "One row with count diagnostics across the database. Zero flags indicate a clean result for the checks included."
+    returns: "One row with count diagnostics across the database. Zero counts indicate no issues for the checks included. duplicate_normalized_scenario_name_groups counts scenario names that become identical after trimming whitespace."
     sql: |
       WITH scenario_docs AS (
         SELECT s.Name, CASE WHEN json_valid(s.Content) THEN s.Content END AS content_json
@@ -430,11 +464,21 @@ queries:
         (SELECT COUNT(*) FROM Scenarios AS s
          WHERE NOT EXISTS (SELECT 1 FROM Results AS r WHERE r.Scenario = s.Name)) AS scenarios_without_results,
         (SELECT COUNT(*) FROM (
-           SELECT 1 FROM Results
+           SELECT 1
+           FROM Results
            WHERE Year BETWEEN 1405 AND 1410
            GROUP BY Scenario, Year, SiteCode, nthChild
            HAVING COUNT(*) > 1
          )) AS duplicate_modeled_grain_groups,
         (SELECT COUNT(*) FROM Results
          WHERE COALESCE(lower(trim(Vendor)), '') NOT IN
-           ('0', '1', '2', 'nokia', 'huawei', 'ericsson')) AS unknown_vendor_rows
+           ('0', '1', '2', 'nokia', 'huawei', 'ericsson')) AS unknown_vendor_rows,
+        (SELECT COUNT(*) FROM (
+           SELECT trim(Name) AS normalized_name
+           FROM Scenarios
+           WHERE Name IS NOT NULL AND trim(Name) <> ''
+           GROUP BY trim(Name)
+           HAVING COUNT(*) > 1
+         )) AS duplicate_normalized_scenario_name_groups,
+        (SELECT COUNT(*) FROM Scenarios
+         WHERE Name IS NOT NULL AND Name <> trim(Name)) AS scenario_names_with_surrounding_whitespace
